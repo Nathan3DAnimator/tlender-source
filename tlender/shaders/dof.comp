@@ -1,0 +1,160 @@
+#version 450
+// The viewport's depth of field (renderer_dof.c): the camera's thin lens over the view drawn in Solid or Material
+// Preview, as the render's (the same circle of confusion from the lens, f-stop, focus, blades and anamorphic ratio).
+// Half resolution scatter-as-gather (Gustafsson's single-pass bokeh, with the radius bounded per tile and the near field
+// spread by tile dilation), then put back over the sharp full resolution image where the blur is under a pixel.
+// One shader, the step in pc.a.x:
+//   0 SETUP:    half resolution color and signed circle of confusion (radius in half pixels; < 0 in front of the focus)
+//   1 TILES:    per 16 x 16 half pixel tile: the largest near radius, the largest radius
+//   2 DILATE:   the tiles' maxima over their neighbors (a near object's blur reaches past its own tile)
+//   3 GATHER:   the blur at half resolution
+//   4 COMPOSE:  the view's final image (sharp where in focus)
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 0, binding = 0) uniform sampler2D scene_color; // the view drawn (full framebuffer size), nearest
+#ifdef DOF_MS
+// The window's MSAA (dof_ms.comp.inc): the depth drawn multisampled, read at its sample 0 (texelFetch's last argument is
+// the sample here, the level below); the color comes resolved
+layout(set = 0, binding = 1) uniform sampler2DMS scene_depth;
+#else
+layout(set = 0, binding = 1) uniform sampler2D scene_depth;
+#endif
+layout(set = 0, binding = 2, rgba16f) uniform image2D half_img;
+layout(set = 0, binding = 3) uniform sampler2D half_tex;    // the same image, linear
+layout(set = 0, binding = 4, rg16f) uniform image2D tiles_img;
+layout(set = 0, binding = 5, rg16f) uniform image2D tiles2_img;
+layout(set = 0, binding = 6, rgba16f) uniform image2D blur_img;
+layout(set = 0, binding = 7) uniform sampler2D blur_tex;
+layout(set = 0, binding = 8, rgba8) uniform writeonly image2D out_img;
+
+layout(push_constant) uniform PC {
+    ivec4 a;   // step, the view's origin in the framebuffer (x, y), tile size
+    ivec4 b;   // full w, h, half w, h
+    vec4 coc;  // diameter in full pixels = x + y * d + z / d (d: distance along the view axis), w: max radius (half px)
+    vec4 proj; // m[10], m[14] of the projection, orthographic, dilation (tiles)
+    vec4 bokeh; // blades (< 3 round), rotation, 1 / aspect ratio, samples at most
+    vec4 alloc; // the half resolution images' allocated size (they serve every view: the view's part is hsz)
+} pc;
+
+// Normalized coordinates of a half resolution position (pixels), kept inside the view's part of the image.
+vec2 half_uv(vec2 h) { return clamp(h, vec2(0.5), vec2(pc.b.zw) - 0.5) / pc.alloc.xy; }
+
+const float GOLDEN = 2.39996323;
+
+float linear_depth(float z) {
+    return pc.proj.z > 0.5 ? (pc.proj.y - z) / pc.proj.x : pc.proj.y / (z + pc.proj.x);
+}
+
+// Signed radius (half pixels) at a full resolution pixel of the view.
+float coc_radius(ivec2 q) {
+    float z = texelFetch(scene_depth, q + pc.a.yz, 0).r;
+    float d = max(linear_depth(z), 1e-4);
+    float diam = pc.coc.x + pc.coc.y * d + pc.coc.z / d;
+    return clamp(diam * 0.25, -pc.coc.w, pc.coc.w); // full diameter / 2 = full radius; / 2 = half pixels
+}
+
+// The bokeh polygon's radius toward angle t (circumradius 1): a regular polygon of `blades` corners.
+float polygon(float t) {
+    float n = pc.bokeh.x;
+    if (n < 3.0) return 1.0;
+    float seg = 6.28318531 / n;
+    float x = mod(t - pc.bokeh.y, seg) - 0.5 * seg;
+    return cos(0.5 * seg) / cos(x);
+}
+
+float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    int step = pc.a.x;
+    ivec2 full = pc.b.xy, hsz = pc.b.zw;
+    if (step == 0) {
+        if (p.x >= hsz.x || p.y >= hsz.y) return;
+        vec3 col = vec3(0.0);
+        float r = 1e9;
+        for (int k = 0; k < 4; k++) {
+            ivec2 q = min(p * 2 + ivec2(k & 1, k >> 1), full - 1);
+            col += texelFetch(scene_color, q + pc.a.yz, 0).rgb;
+            r = min(r, coc_radius(q)); // the nearest (or least blurred) of the four: edges in focus stay sharp
+        }
+        imageStore(half_img, p, vec4(col * 0.25, r));
+        return;
+    }
+    if (step == 1) {
+        int ts = pc.a.w;
+        ivec2 tsz = (hsz + ts - 1) / ts;
+        if (p.x >= tsz.x || p.y >= tsz.y) return;
+        float nearr = 0.0, maxr = 0.0;
+        for (int y = 0; y < ts; y++)
+            for (int x = 0; x < ts; x++) {
+                ivec2 h = p * ts + ivec2(x, y);
+                if (h.x >= hsz.x || h.y >= hsz.y) continue;
+                float r = imageLoad(half_img, h).a;
+                nearr = max(nearr, -r);
+                maxr = max(maxr, abs(r));
+            }
+        imageStore(tiles_img, p, vec4(nearr, maxr, 0.0, 0.0));
+        return;
+    }
+    if (step == 2) {
+        int ts = pc.a.w, k = int(pc.proj.w);
+        ivec2 tsz = (hsz + ts - 1) / ts;
+        if (p.x >= tsz.x || p.y >= tsz.y) return;
+        vec2 m = vec2(0.0);
+        for (int y = -k; y <= k; y++)
+            for (int x = -k; x <= k; x++) {
+                ivec2 t = p + ivec2(x, y);
+                if (t.x < 0 || t.y < 0 || t.x >= tsz.x || t.y >= tsz.y) continue;
+                vec2 v = imageLoad(tiles_img, t).rg;
+                // a neighbor's near blur reaches this tile only if it is large enough to cross the gap
+                float gap = float(max(max(abs(x), abs(y)) - 1, 0) * ts);
+                if (v.r > gap) m.r = max(m.r, v.r);
+                if (x == 0 && y == 0) m.g = v.g;
+            }
+        imageStore(tiles2_img, p, vec4(m, 0.0, 0.0));
+        return;
+    }
+    if (step == 3) {
+        if (p.x >= hsz.x || p.y >= hsz.y) return;
+        vec4 cs = imageLoad(half_img, p);
+        float cr = cs.a;
+        float R = max(abs(cr), imageLoad(tiles2_img, p / pc.a.w).r);
+        if (R < 0.5) {
+            imageStore(blur_img, p, vec4(cs.rgb, 0.0));
+            return;
+        }
+        vec2 c0 = vec2(p) + 0.5;
+        float nmax = pc.bokeh.w;
+        float st = max(0.5, R * R / (2.0 * nmax)); // the spiral's density: about nmax samples to the radius at most
+        vec3 acc = cs.rgb;
+        float tot = 1.0, nearw = 0.0;
+        float ang = ign(vec2(p)) * 6.28318531, rad = st;
+        for (int i = 0; i < 256 && rad <= R; i++) {
+            float e = polygon(ang);
+            vec2 off = vec2(cos(ang), sin(ang)) * (rad * e);
+            off.x *= pc.bokeh.z;
+            vec4 sc = textureLod(half_tex, half_uv(c0 + off), 0.0);
+            float size = abs(sc.a);
+            if (sc.a > cr) size = min(size, abs(cr) * 2.0); // behind this pixel: it cannot cover it much past its own blur
+            float m = smoothstep(rad - 0.5, rad + 0.5, size);
+            acc += mix(acc / tot, sc.rgb, m);
+            tot += 1.0;
+            if (sc.a < cr - 0.5 && sc.a < 0.0) nearw += m; // a blurred near object over this pixel
+            ang += GOLDEN;
+            rad += st / rad;
+        }
+        imageStore(blur_img, p, vec4(acc / tot, nearw / tot));
+        return;
+    }
+    if (step == 4) {
+        if (p.x >= full.x || p.y >= full.y) return;
+        vec3 sharp = texelFetch(scene_color, p + pc.a.yz, 0).rgb;
+        float r = abs(coc_radius(p)) * 2.0; // in full pixels
+        vec2 h = (vec2(p) + 0.5) * 0.5;
+        // a light tent over the half resolution blur (its sparse samples), bilinear taps half a pixel apart
+        vec4 b = 0.25 * (textureLod(blur_tex, half_uv(h + vec2(-0.5, -0.5)), 0.0) + textureLod(blur_tex, half_uv(h + vec2(0.5, -0.5)), 0.0) +
+                         textureLod(blur_tex, half_uv(h + vec2(-0.5, 0.5)), 0.0) + textureLod(blur_tex, half_uv(h + vec2(0.5, 0.5)), 0.0));
+        float t = max(smoothstep(0.5, 1.5, r), clamp(b.a * 2.0, 0.0, 1.0));
+        imageStore(out_img, p, vec4(mix(sharp, b.rgb, t), 1.0));
+    }
+}

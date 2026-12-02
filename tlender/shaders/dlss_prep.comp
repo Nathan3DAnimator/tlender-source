@@ -1,0 +1,92 @@
+#version 460
+// DLSS inputs from the GPU path tracer's buffers (dlss_view.c): the mean color, the guides of the first surface
+// (pt.comp binding 11) and, from the hit position and the previous frame's camera, the depth and the motion vectors.
+// Nothing goes back to the CPU.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(std430, set = 0, binding = 0) readonly buffer Accum { vec4 accum[]; };   // rgb sum, sample count
+layout(std430, set = 0, binding = 1) readonly buffer Aux { vec4 aux[]; };       // albedo + mx, normal + my sums
+layout(std430, set = 0, binding = 2) readonly buffer Guides { vec4 guides[]; }; // diffuse + roughness, specular + 1, P + 1, N
+layout(set = 0, binding = 3, rgba16f) uniform writeonly image2D o_color;
+layout(set = 0, binding = 4, rgba16f) uniform writeonly image2D o_diffuse;
+layout(set = 0, binding = 5, rgba16f) uniform writeonly image2D o_specular;
+layout(set = 0, binding = 6, rgba16f) uniform writeonly image2D o_normal; // world normal, roughness in w
+layout(set = 0, binding = 7, r32f) uniform writeonly image2D o_depth;
+layout(set = 0, binding = 8, rgba16f) uniform writeonly image2D o_motion; // xy (rg16f would need the extended storage formats)
+
+#define PREP_HW_DEPTH 1  // depth as reverse-Z (near / view z) instead of the linear view depth (DLSS-SR)
+#define PREP_NO_MOTION 2 // the first frame of a history: no previous camera
+
+layout(push_constant) uniform PC {
+    ivec4 dims;          // width, height, PREP_* flags, unused
+    vec4 cur_pos, cur_fwd, cur_right;    // w: ortho, half width, half height (render.h's RenderCamera)
+    vec4 prev_pos, prev_fwd, prev_right;
+} pc;
+
+// Where a world position lands on a camera's image, in pixels (y down, as the path tracer's rows). False behind it.
+bool project(vec3 P, vec4 pos, vec4 fwd, vec4 right, vec2 size, out vec2 px) {
+    vec3 up = normalize(cross(right.xyz, fwd.xyz));
+    vec3 v = P - pos.xyz;
+    float z = dot(v, fwd.xyz);
+    float sx, sy;
+    if (pos.w != 0.0) {
+        sx = dot(v, right.xyz) / fwd.w;
+        sy = dot(v, up) / right.w;
+    } else {
+        if (z <= 1e-6) return false;
+        sx = dot(v, right.xyz) / (z * fwd.w);
+        sy = dot(v, up) / (z * right.w);
+    }
+    px = vec2((sx + 1.0) * 0.5 * size.x, (1.0 - sy) * 0.5 * size.y);
+    return true;
+}
+
+// The direction of a pixel's center ray (pinhole), for the background: it moves with the camera's rotation only.
+vec3 pixel_dir(vec2 px, vec4 pos, vec4 fwd, vec4 right, vec2 size) {
+    vec3 up = normalize(cross(right.xyz, fwd.xyz));
+    float sx = px.x / size.x * 2.0 - 1.0, sy = 1.0 - px.y / size.y * 2.0;
+    return normalize(fwd.xyz + right.xyz * (sx * fwd.w) + up * (sy * right.w));
+}
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    int w = pc.dims.x, h = pc.dims.y;
+    if (p.x >= w || p.y >= h) return;
+    uint i = uint(p.y * w + p.x);
+    vec4 a = accum[i];
+    float inv = a.w > 0.0 ? 1.0 / a.w : 0.0;
+    imageStore(o_color, p, vec4(max(a.rgb * inv, vec3(0.0)), 1.0));
+    // The guides of the pixel's first sample, through its center (noise free). The sky: the defaults of NVIDIA's DLSS-RR
+    // integration guide (diffuse albedo 0.5, no specular, a zero normal).
+    vec4 g0 = guides[i * 4u], g1 = guides[i * 4u + 1u], g2 = guides[i * 4u + 2u], g3 = guides[i * 4u + 3u];
+    bool sky = g1.w <= 0.0;
+    vec3 n = g3.xyz;
+    float nl = length(n);
+    n = sky || nl < 1e-8 ? vec3(0.0) : n / nl;
+    imageStore(o_diffuse, p, vec4(sky ? vec3(0.5) : clamp(g0.rgb, 0.0, 1.0), 1.0));
+    imageStore(o_specular, p, vec4(sky ? vec3(0.0) : clamp(g1.rgb, 0.0, 1.0), 1.0));
+    imageStore(o_normal, p, vec4(n, sky ? 1.0 : clamp(g0.w, 0.0, 1.0)));
+
+    vec2 size = vec2(w, h), center = vec2(p) + 0.5;
+    bool hit = g2.w > 0.0;
+    float z = 1e5; // the background: far away
+    if (hit) z = max(dot(g2.xyz - pc.cur_pos.xyz, pc.cur_fwd.xyz), 1e-4);
+    float near = 0.01;
+    imageStore(o_depth, p, vec4((pc.dims.z & PREP_HW_DEPTH) != 0 ? (hit ? min(near / z, 1.0) : 0.0) : z, 0.0, 0.0, 0.0));
+
+    vec2 mv = vec2(0.0);
+    if ((pc.dims.z & PREP_NO_MOTION) == 0) {
+        vec2 prev;
+        bool ok;
+        if (hit) {
+            ok = project(g2.xyz, pc.prev_pos, pc.prev_fwd, pc.prev_right, size, prev);
+        } else if (pc.cur_pos.w == 0.0 && pc.prev_pos.w == 0.0) { // a direction: only the rotation moves it
+            vec3 d = pixel_dir(center, pc.cur_pos, pc.cur_fwd, pc.cur_right, size);
+            ok = project(pc.prev_pos.xyz + d * 1e4, pc.prev_pos, pc.prev_fwd, pc.prev_right, size, prev);
+        } else {
+            ok = false;
+        }
+        if (ok) mv = prev - center;
+    }
+    imageStore(o_motion, p, vec4(mv, 0.0, 0.0));
+}

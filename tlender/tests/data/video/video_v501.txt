@@ -1,0 +1,12 @@
+image clip.avi MOVIE
+image shots_0001.png SEQUENCE
+node Video clip.avi
+nodeuser 20 3 4 1 1
+camera Cam 1 2
+bg IMAGE shots_0001.png 0.7000 FRONT CROP 0.1000 -0.2000 0.3000 1.5000 1 0 1
+bguser 10 0 2 0 1
+bg IMAGE clip.avi 0.5000 BACK FIT 0.0000 0.0000 0.0000 1.0000 0 1 0
+bguser 48 5 0 1 1
+empty Ref shots_0001.png 3.0000
+emptyimg -0.3000 -0.6000 FRONT FRONT 0 1 1 1 0.4000
+emptyuser 8 2 1 0 1

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: editor de materiais (desenho próprio, tools/gen_maya_icons.py) -->
+  <rect x="3" y="4" width="11" height="9" rx="1.5" fill="#5ab8e0" stroke="#1b2430" stroke-width="1"/>
+  <rect x="18" y="18" width="11" height="9" rx="1.5" fill="#e05a9a" stroke="#1b2430" stroke-width="1"/>
+  <path d="M14 8.5 C20 8.5 12 22.5 18 22.5" fill="none" stroke="#f5c842" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="14" cy="8.5" r="1.6" fill="#f5c842" stroke="#1b2430" stroke-width="0.6"/>
+  <circle cx="18" cy="22.5" r="1.6" fill="#f5c842" stroke="#1b2430" stroke-width="0.6"/>
+</svg>

@@ -1,0 +1,116 @@
+#version 450
+// The liquid's scans and reductions (src/liquid_gpu.c): exclusive scans of uint arrays in blocks of 1024 (the block
+// totals scanned recursively, then added back), and the CG's dot products (a partial sum per workgroup in a fixed tree,
+// then one workgroup sums the partials in a fixed order: the same result every run).
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 256) in;
+layout(constant_id = 0) const int MODE = 0;
+layout(constant_id = 1) const int TARGET = 0; // scans: 0 g_cstart, 1 g_six, 2 g_scr
+layout(constant_id = 2) const int ACTIVE = 0; // dots over the active blocks
+
+#include "liquid_common.glsl"
+
+#define S_LOCAL 0
+#define S_ADD 1
+#define R_DOT 2
+#define R_FINAL 3
+
+shared uint s_u[1024];
+shared float s_f[256];
+
+// misc.x: base index of the array, misc.y: n, misc.z: where the block sums go (a g_scr index), misc.w: 1 = one block
+uint arr_get(uint i) {
+    if (TARGET == 0) return g_cstart[i];
+    if (TARGET == 1) return g_six[i];
+    return g_scr[i];
+}
+void arr_set(uint i, uint v) {
+    if (TARGET == 0) g_cstart[i] = v;
+    else if (TARGET == 1) g_six[i] = v;
+    else g_scr[i] = v;
+}
+
+void main() {
+    uint t = gl_LocalInvocationID.x;
+    uint wg = wgid();
+    if (MODE == S_LOCAL) {
+        uint base = uint(pc.misc.x), n = uint(pc.misc.y);
+        uint b0 = wg * 1024u;
+        uint v[4];
+        uint sum = 0u;
+        [[unroll]] for (int q = 0; q < 4; q++) {
+            uint i = b0 + t * 4u + uint(q);
+            v[q] = i < n ? arr_get(base + i) : 0u;
+            sum += v[q];
+        }
+        s_u[t] = sum;
+        barrier();
+        // Hillis-Steele inclusive scan of the 256 thread sums
+        for (uint off = 1u; off < 256u; off <<= 1) {
+            uint x = t >= off ? s_u[t - off] : 0u;
+            barrier();
+            s_u[t] += x;
+            barrier();
+        }
+        uint run = t > 0u ? s_u[t - 1u] : 0u;
+        [[unroll]] for (int q = 0; q < 4; q++) {
+            uint i = b0 + t * 4u + uint(q);
+            if (i < n) arr_set(base + i, run);
+            run += v[q];
+        }
+        if (t == 255u) {
+            if (pc.misc.w != 0) arr_set(base + n, s_u[255]); // one block: the total right after the array
+            else g_scr[uint(pc.misc.z) + wg] = s_u[255];
+        }
+    } else if (MODE == S_ADD) {
+        uint base = uint(pc.misc.x), n = uint(pc.misc.y);
+        uint i = wg * 256u + t;
+        uint nb = (n + 1023u) / 1024u;
+        if (i < n) arr_set(base + i, arr_get(base + i) + g_scr[uint(pc.misc.z) + i / 1024u]);
+        if (i == 0u) arr_set(base + n, g_scr[uint(pc.misc.z) + nb]);
+    } else if (MODE == R_DOT) {
+        // sum over the liquid cells of pcg[a] * pcg[b] (misc.x a, misc.y b): 1024 cells per workgroup, or with ACTIVE the
+        // 256 cells of half an active block (the workgroups past the active blocks write 0)
+        float sum = 0.0;
+        if (ACTIVE != 0) {
+            // 256 workgroups walk the active blocks (wg, wg + 256, ...), two cells of a block per thread
+            int bx = NX >> 3, by = NY >> 3;
+            uint nact = g_scr[SCR_NACT];
+            for (uint bi = wg; bi < nact; bi += 256u) {
+                uint b = g_scr[SCR_BLIST + bi];
+                ivec3 o = ivec3(int(b % uint(bx)) * 8, int((b / uint(bx)) % uint(by)) * 8, int(b / uint(bx * by)) * 8);
+                [[unroll]] for (int h = 0; h < 2; h++) {
+                    uint local = uint(h) * 256u + t;
+                    uint i = nidx(o.x + int(local & 7u), o.y + int((local >> 3) & 7u), o.z + int(local >> 6));
+                    if ((g_cell[i] & 3u) == LQC_FLUID) sum += pcg(pc.misc.x, i) * pcg(pc.misc.y, i);
+                }
+            }
+        } else {
+            uint b0 = wg * 1024u;
+            [[unroll]] for (int q = 0; q < 4; q++) {
+                uint i = b0 + uint(q) * 256u + t;
+                if (i < uint(NN) && (g_cell[i] & 3u) == LQC_FLUID) sum += pcg(pc.misc.x, i) * pcg(pc.misc.y, i);
+            }
+        }
+        s_f[t] = sum;
+        barrier();
+        for (uint off = 128u; off > 0u; off >>= 1) {
+            if (t < off) s_f[t] += s_f[t + off];
+            barrier();
+        }
+        if (t == 0u) g_scr[SCR_PART + wg] = floatBitsToUint(s_f[0]);
+    } else if (MODE == R_FINAL) {
+        // misc.z partials into scalar misc.w
+        uint np = uint(pc.misc.z);
+        float sum = 0.0;
+        for (uint i = t; i < np; i += 256u) sum += uintBitsToFloat(g_scr[SCR_PART + i]);
+        s_f[t] = sum;
+        barrier();
+        for (uint off = 128u; off > 0u; off >>= 1) {
+            if (t < off) s_f[t] += s_f[t + off];
+            barrier();
+        }
+        if (t == 0u) set_scalf(pc.misc.w, s_f[0]);
+    }
+}

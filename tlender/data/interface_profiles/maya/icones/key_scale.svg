@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: key de escala (desenho próprio, tools/gen_maya_icons.py) -->
+  <polygon points="11,14 18,21 11,28 4,21" fill="#e04848" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <line x1="18" y1="14" x2="27" y2="14" stroke="#e04848" stroke-width="1.8" stroke-linecap="round"/>
+  <rect x="26" y="11.5" width="5" height="5" fill="#e04848"/>
+  <line x1="18" y1="14" x2="18" y2="5" stroke="#6cc04a" stroke-width="1.8" stroke-linecap="round"/>
+  <rect x="15.5" y="1" width="5" height="5" fill="#6cc04a"/>
+</svg>

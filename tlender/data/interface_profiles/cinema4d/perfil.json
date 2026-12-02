@@ -1,0 +1,44 @@
+// Cinema 4D: E/R/T move, rotate, scale; 9 the selection; D extrudes; S / O frame the selection, H the scene;
+// F1-F4 the views; Shift+C the Commander; Shift+R renders; F8 plays; F9 records a key; Alt+G groups.
+{
+  "codigo": "cinema4d", "nome": "Cinema 4D", "versao": 1, "herda": "blender",
+  "sobre": "E/R/T mover, rotacionar, escalar; F1–F4 vistas; Shift+C comandos; Alt + mouse navega.",
+  "tema": { "preset": "CINEMA4D", "cantos": 2, "fonte_px": 14 },
+  "mouse": { "base": "alt" },
+  // Os nomes que o programa dá às coisas, por cima da tradução: "texto do Tlender": "nome no programa".
+  // Só termos genéricos de função (nenhum nome que seja marca). A dica de cada item mostra o nome do Tlender.
+  "termos": {
+    "@sempre_em_ingles": true,
+    "Aplicar transformação": "Freeze Transformation", "Empty": "Null", "Osso": "Joint", "Ossos": "Joints",
+    "Propriedades": "Attribute Manager", "Outliner": "Object Manager", "Enquadrar tudo": "Frame All",
+    "Renderizar imagem": "Render to Picture Viewer"
+  },
+  // Só o que muda sobre os atalhos do perfil base: [ação, atalho, segundo atalho]. "" tira o atalho.
+  "teclas": [
+    ["TOOL_SELECT", "9"], ["TOOL_MOVE", "E"], ["TOOL_ROTATE", "R"], ["TOOL_SCALE", "T"], ["GRAB", ""],
+    ["ROTATE", ""], ["SCALE", ""], ["TOOLBAR", ""], ["EXTRUDE", "D"], ["VIEW_SELECTED", "S", "O"], ["MESH_PROPORTIONAL", ""], ["VIEW_ALL", "H", "Home"],
+    ["HIDE", "Ctrl+H"], ["POSE_HIDE", "Ctrl+H"], ["VIEW_PERSP_ORTHO", "F1", "Keypad5"], ["VIEW_TOP", "F2", "Keypad7"],
+    ["VIEW_RIGHT", "F3", "Keypad3"], ["VIEW_FRONT", "F4", "Keypad1"], ["HELP", "Ctrl+F1"], ["RENAME", "Ctrl+F2"],
+    ["SEARCH_MENU", "Shift+C"], ["CURSOR_RESET", ""], ["RENDER_IMAGE", "F12"], ["SCULPT_CREASE", ""], ["TP_MATERIAL_VIEW", ""],
+    ["EDIT_HIDE", "Ctrl+H"], ["PLAY", "F8", "Space"], ["INSERT_KEY", "F9"], ["POSE_INSERT_KEY", "F9"],
+    ["TL_INSERT_KEY", "F9", "I"], ["COLL_NEW", "Alt+G"], ["CLEAR_LOCATION", ""], ["DELETE", "Delete", "Backspace"],
+    ["REDO", "Ctrl+Y", "Ctrl+Shift+Z"]
+  ],
+  // Cinema 4D's Standard layout: the viewport over the Timeline and the Material Manager, the Object Manager over the
+  // Attribute Manager on the right.
+  // "areas" é o texto de layout do screen.h; sem "areas" a aba usa as áreas padrão do tipo.
+  "janela": { "layouts": [
+    { "tipo": "LAYOUT", "nome": "Standard", "areas": "C0.74(R0.72(VIEW_3D)(R0.4(TIMELINE)(ASSET_BROWSER)))(R0.45(OUTLINER)(PROPERTIES))" },
+    { "tipo": "HARDSURFACE", "nome": "Model" },
+    { "tipo": "SCULPT", "nome": "Sculpt" },
+    { "tipo": "UV", "nome": "UV Edit" },
+    { "tipo": "TEXTURING", "nome": "BodyPaint 3D" },
+    { "tipo": "ANIMATION", "nome": "Animate", "areas": "C0.74(R0.55(VIEW_3D)(R0.85(GRAPH_EDITOR)(TIMELINE)))(R0.45(OUTLINER)(PROPERTIES))" },
+    { "tipo": "SHADING", "nome": "Node Space" },
+    { "tipo": "LIGHTING", "nome": "Lighting" },
+    { "tipo": "RETOPO", "nome": "Retopology" },
+    { "tipo": "ANIMGRAPH", "nome": "Rigging" },
+    { "tipo": "COMPOSITING", "nome": "Compositing" },
+    { "tipo": "VIDEO_EDITING", "nome": "Video Editing" }
+  ] }
+}

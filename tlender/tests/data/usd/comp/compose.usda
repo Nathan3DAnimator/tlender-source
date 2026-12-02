@@ -1,0 +1,114 @@
+#usda 1.0
+(
+    defaultPrim = "Scene"
+    metersPerUnit = 1
+    upAxis = "Z"
+    subLayers = [
+        @./_sublayer.usda@
+    ]
+)
+
+class "_Common"
+{
+    float3 xformOp:scale = (2, 2, 2)
+    uniform token[] xformOpOrder = ["xformOp:scale"]
+}
+
+def Xform "Scene"
+{
+    def "Ref1" (
+        references = @./_asset.usda@
+    )
+    {
+        double3 xformOp:translate = (5, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Ref2" (
+        prepend references = @./_asset.usda@</Asset/Geo>
+    )
+    {
+    }
+
+    def Xform "Payloaded" (
+        prepend payload = @./_asset.usda@</Asset>
+    )
+    {
+        double3 xformOp:translate = (0, 5, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Variants" (
+        variants = {
+            string shape = "big"
+        }
+        prepend variantSets = "shape"
+    )
+    {
+        variantSet "shape" = {
+            "small" {
+                def Cube "ShapeVar"
+                {
+                    double size = 1
+                }
+            }
+            "big" {
+                def Cube "ShapeVar"
+                {
+                    double size = 4
+                }
+            }
+        }
+    }
+
+    def Xform "Inherited" (
+        inherits = </_Common>
+    )
+    {
+        def Cube "ShapeInherited"
+        {
+        }
+    }
+
+    def Xform "Internal" (
+        references = </Scene/Ref1>
+    )
+    {
+        double3 xformOp:translate = (0, 0, 9)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+    }
+
+    def Xform "Off" (
+        active = false
+    )
+    {
+        def Cube "ShapeOff"
+        {
+        }
+    }
+
+    def Xform "Hidden"
+    {
+        token visibility = "invisible"
+
+        def Cube "ShapeHidden"
+        {
+        }
+    }
+
+    def Xform "Guide"
+    {
+        uniform token purpose = "guide"
+
+        def Cube "ShapeGuide"
+        {
+        }
+    }
+
+    over "OnlyOver"
+    {
+        def Cube "ShapeOver"
+        {
+        }
+    }
+}

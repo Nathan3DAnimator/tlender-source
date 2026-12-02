@@ -1,0 +1,366 @@
+#version 460
+// Real-time engine: the denoiser (rt_engine.c), on the demodulated signals of rt_shade.comp, in the spirit of SVGF
+// (Schied et al. 2017) and of Lumen's screen probe filtering: reconstruct the indirect samples of the 2x2 blocks,
+// accumulate every signal in time along the reprojected surfaces (depth and normal decide what survives), then an
+// edge-avoiding a-trous wavelet guided by the temporal variance; the composite multiplies the albedos back.
+#extension GL_GOOGLE_include_directive : require
+#include "rt_common.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = B_GBN, rgba16f) uniform readonly image2D g_gbn;
+layout(set = 0, binding = B_GBZ, r32f) uniform readonly image2D g_gbz;
+layout(set = 0, binding = B_GBN_PREV, rgba16f) uniform readonly image2D g_gbn_prev;
+layout(set = 0, binding = B_GBZ_PREV, r32f) uniform readonly image2D g_gbz_prev;
+layout(set = 0, binding = B_ALBD, rgba16f) uniform readonly image2D g_albd;
+layout(set = 0, binding = B_ALBS, rgba16f) uniform readonly image2D g_albs;
+layout(set = 0, binding = B_DIRECT, rgba16f) uniform readonly image2D g_direct;
+layout(set = 0, binding = B_INDD, rgba16f) uniform readonly image2D g_indd;
+layout(set = 0, binding = B_INDS, rgba16f) uniform readonly image2D g_inds;
+layout(set = 0, binding = B_RECD, rgba16f) uniform image2D g_recd;
+layout(set = 0, binding = B_RECS, rgba16f) uniform image2D g_recs;
+layout(set = 0, binding = B_HDIR, rgba16f) uniform image2D g_hdir;
+layout(set = 0, binding = B_HDIR_PREV, rgba16f) uniform readonly image2D g_hdir_prev;
+layout(set = 0, binding = B_HD, rgba16f) uniform image2D g_hd;
+layout(set = 0, binding = B_HD_PREV, rgba16f) uniform readonly image2D g_hd_prev;
+layout(set = 0, binding = B_HS, rgba16f) uniform image2D g_hs;
+layout(set = 0, binding = B_HS_PREV, rgba16f) uniform readonly image2D g_hs_prev;
+layout(set = 0, binding = B_MOM, rgba16f) uniform image2D g_mom;
+layout(set = 0, binding = B_MOM_PREV, rgba16f) uniform readonly image2D g_mom_prev;
+layout(set = 0, binding = B_TMP0, rgba16f) uniform image2D g_tmp0;
+layout(set = 0, binding = B_TMP1, rgba16f) uniform image2D g_tmp1;
+layout(set = 0, binding = B_TMP2, rgba16f) uniform image2D g_tmp2;
+layout(set = 0, binding = B_TMP3, rgba16f) uniform image2D g_tmp3;
+layout(set = 0, binding = B_COLOR, rgba16f) uniform writeonly image2D g_color;
+layout(set = 0, binding = B_EMIT, rgba16f) uniform readonly image2D g_emit;
+layout(set = 0, binding = B_TMP4, rgba16f) uniform image2D g_tmp4;
+layout(set = 0, binding = B_TMP5, rgba16f) uniform image2D g_tmp5;
+layout(set = 0, binding = B_TMP6, rgba16f) uniform image2D g_tmp6;
+layout(set = 0, binding = B_MOTION, rgba32f) uniform readonly image2D g_motion; // UV now - UV then, depth then
+
+#define MODE_RECON 0
+#define MODE_TEMPORAL 1
+#define MODE_ATROUS 2
+#define MODE_COMPOSITE 3
+
+bool sky(float z) { return z > 1e29; }
+
+vec4 tmp_load(int i, ivec2 p) {
+    if (i == 0) return imageLoad(g_tmp0, p);
+    if (i == 1) return imageLoad(g_tmp1, p);
+    if (i == 2) return imageLoad(g_tmp2, p);
+    if (i == 3) return imageLoad(g_tmp3, p);
+    if (i == 4) return imageLoad(g_tmp4, p);
+    if (i == 6) return imageLoad(g_tmp6, p);
+    return imageLoad(g_tmp5, p);
+}
+void tmp_store(int i, ivec2 p, vec4 v) {
+    if (i == 0) imageStore(g_tmp0, p, v);
+    else if (i == 1) imageStore(g_tmp1, p, v);
+    else if (i == 2) imageStore(g_tmp2, p, v);
+    else if (i == 3) imageStore(g_tmp3, p, v);
+    else if (i == 4) imageStore(g_tmp4, p, v);
+    else if (i == 6) imageStore(g_tmp6, p, v);
+    else imageStore(g_tmp5, p, v);
+}
+
+// How much a neighbor q belongs to the surface of p: depth along the view and normal.
+float geo_weight(float zp, vec3 np, float zq, vec3 nq, float tol) {
+    if (sky(zq)) return 0.0;
+    float wz = exp(-abs(zq - zp) / (tol * zp + 1e-4));
+    float wn = pow(max(dot(np, nq), 0.0), 32.0);
+    return wz * wn;
+}
+
+// The indirect samples of a 2x2 block (or every pixel) spread to the pixels of the same surface around them.
+void reconstruct(ivec2 p) {
+    float zp = imageLoad(g_gbz, p).x;
+    if (sky(zp)) {
+        imageStore(g_recd, p, vec4(0.0));
+        imageStore(g_recs, p, vec4(0.0));
+        return;
+    }
+    vec3 np = imageLoad(g_gbn, p).xyz;
+    float rough = imageLoad(g_gbn, p).w;
+    vec3 sd = vec3(0.0), ss = vec3(0.0);
+    float wd = 0.0, ws = 0.0;
+    int r = 1;
+    for (int y = -r; y <= r; y++)
+        for (int x = -r; x <= r; x++) {
+            ivec2 q = p + ivec2(x, y);
+            if (q.x < 0 || q.y < 0 || q.x >= F.res.x || q.y >= F.res.y) continue;
+            float zq = imageLoad(g_gbz, q).x;
+            float g = geo_weight(zp, np, zq, imageLoad(g_gbn, q).xyz, 0.02);
+            float w = g * exp(-0.5 * float(x * x + y * y));
+            vec4 d = imageLoad(g_indd, q), s = imageLoad(g_inds, q);
+            sd += d.rgb * (w * d.a);
+            wd += w * d.a;
+            // sharp reflections stay per pixel
+            float ws_q = rough < 0.2 ? (x == 0 && y == 0 ? 1.0 : 0.05 * w) : w;
+            ss += s.rgb * (ws_q * s.a);
+            ws += ws_q * s.a;
+        }
+    imageStore(g_recd, p, wd > 0.0 ? vec4(sd / wd, 1.0) : vec4(0.0));
+    imageStore(g_recs, p, ws > 0.0 ? vec4(ss / ws, 1.0) : vec4(0.0));
+}
+
+// Last frame's value of a history at this surface: bilinear over the taps that are the same surface.
+bool reproject(ivec2 p, float zp, vec3 np, out vec4 hdir, out vec4 hd, out vec4 hs, out vec4 mom) {
+    hdir = hd = hs = mom = vec4(0.0);
+    if ((F.frame.y & RTF_RESET) != 0) return false;
+    // the surface's own motion (rt_shade.comp: the previous triangles of moving and deforming objects, the camera's):
+    // a still surface reads its own pixel (no resampling blur piling up frame after frame)
+    vec4 mv = imageLoad(g_motion, p);
+    vec3 prev = vec3(0.0, 0.0, mv.z);
+    vec2 pos = ((vec2(p) + 0.5) / vec2(F.res.xy) - mv.xy) * vec2(PREV_RES) - 0.5; // in last frame's pixels
+    ivec2 b = ivec2(floor(pos));
+    vec2 f = pos - vec2(b);
+    float wsum = 0.0;
+    for (int k = 0; k < 4; k++) {
+        ivec2 q = b + ivec2(k & 1, k >> 1);
+        if (q.x < 0 || q.y < 0 || q.x >= PREV_RES.x || q.y >= PREV_RES.y) continue;
+        float zq = imageLoad(g_gbz_prev, q).x;
+        if (sky(zq) || abs(zq - prev.z) > 0.03 * prev.z + 0.002) continue;
+        if (dot(imageLoad(g_gbn_prev, q).xyz, np) < 0.8) continue;
+        float w = ((k & 1) != 0 ? f.x : 1.0 - f.x) * ((k >> 1) != 0 ? f.y : 1.0 - f.y);
+        if (w <= 0.0) continue;
+        hdir += imageLoad(g_hdir_prev, q) * w;
+        hd += imageLoad(g_hd_prev, q) * w;
+        hs += imageLoad(g_hs_prev, q) * w;
+        mom += imageLoad(g_mom_prev, q) * w;
+        wsum += w;
+    }
+    if (wsum < 0.05) return false;
+    hdir /= wsum;
+    hd /= wsum;
+    hs /= wsum;
+    mom /= wsum;
+    return true;
+}
+
+void temporal(ivec2 p) {
+    float zp = imageLoad(g_gbz, p).x;
+    vec4 dir = imageLoad(g_direct, p);
+    if (sky(zp)) {
+        imageStore(g_hdir, p, vec4(0.0));
+        imageStore(g_hd, p, vec4(0.0));
+        imageStore(g_hs, p, vec4(0.0));
+        imageStore(g_mom, p, vec4(0.0));
+        tmp_store(0, p, vec4(0.0));
+        tmp_store(2, p, vec4(0.0));
+        tmp_store(4, p, vec4(0.0));
+        return;
+    }
+    vec3 np = imageLoad(g_gbn, p).xyz;
+    vec4 hdir, hd, hs, mom;
+    bool ok = reproject(p, zp, np, hdir, hd, hs, mom);
+    float limit = float(max(F.frame.z, 1));
+    float limit_dir = (F.frame.y & RTF_STATIC) != 0 ? limit : min(limit, 12.0);
+    vec4 cd = imageLoad(g_recd, p), cs = imageLoad(g_recs, p);
+    // Less ghosting: a pixel that moves keeps a shorter history, a light that changed this frame makes the direct light
+    // react at once, and the histories are pulled into what the neighborhood shows now (the surface's 3x3 samples).
+    vec4 mv = imageLoad(g_motion, p);
+    float speed = length(mv.xy * vec2(F.res.xy)); // pixels per frame
+    bool moving = speed > 0.25 && (F.frame.y & RTF_STATIC) == 0;
+    // What depends on the view (reflections, highlights) slides over a glossy surface when the camera moves: the
+    // surface's motion carries it wrong, so its histories there are short (0.10: the specular one was never pulled in and
+    // kept 24 frames, the trails of the reflections). What does not (the diffuse light, direct and indirect) is the same
+    // on the surface when only the camera moves: it keeps its history and is not pulled into the 3x3 of this frame's
+    // samples (one path per 2x2 block: that put their noise back, the "faceted" look in motion); the disocclusion test
+    // keeps what was hidden out.
+    float rough = imageLoad(g_gbn, p).w;
+    float glossy = 1.0 - smoothstep(0.15, 0.6, rough);
+    bool cam_only = (F.frame.y & RTF_CAMERA_ONLY) != 0;
+    float limit_s = limit;
+    if (moving) {
+        float fast = clamp(speed / 16.0, 0.0, 1.0);
+        if (cam_only) {
+            limit = max(limit, 96.0); // (the 32 frames of a moving view: the still view keeps 256)
+            limit_dir = mix(limit, 3.0, glossy);
+        } else {
+            limit_dir = min(limit_dir, mix(8.0, 3.0, fast));
+            limit_dir = min(limit_dir, mix(limit_dir, 3.0, glossy));
+            limit = min(limit, mix(24.0, 8.0, fast));
+        }
+        limit_s = min(limit, mix(limit, mix(4.0, 2.0, fast), glossy));
+    }
+    if ((F.frame.y & RTF_LIGHTS_CHANGED) != 0) {
+        limit_dir = min(limit_dir, 2.0);
+        limit = min(limit, 8.0);
+    }
+    // after a change the indirect history restarts short and grows by one a frame while the cache catches up (the
+    // light before the change leaves at once instead of weighing 8 / (8 + frames) for long)
+    if (PC.a.y < 16) limit = min(limit, 4.0 + float(PC.a.y));
+    limit_s = min(limit_s, limit);
+    if (PC.b.z > 0.0) limit_dir = min(limit_dir, PC.b.z); // DLSS RR: the direct light's short history is its input
+    if (ok && (F.frame.y & RTF_STATIC) == 0) {
+        vec3 m1 = vec3(0.0), m2 = vec3(0.0), i1 = vec3(0.0), i2 = vec3(0.0), s1 = vec3(0.0), s2 = vec3(0.0);
+        float n = 0.0, ni = 0.0, ns_ = 0.0;
+        for (int y = -1; y <= 1; y++)
+            for (int x = -1; x <= 1; x++) {
+                ivec2 q = clamp(p + ivec2(x, y), ivec2(0), F.res.xy - 1);
+                if (geo_weight(zp, np, imageLoad(g_gbz, q).x, imageLoad(g_gbn, q).xyz, 0.02) < 0.3) continue;
+                vec3 c = imageLoad(g_direct, q).rgb;
+                m1 += c, m2 += c * c, n += 1.0;
+                vec4 r = imageLoad(g_recd, q);
+                if (r.a > 0.0) i1 += r.rgb, i2 += r.rgb * r.rgb, ni += 1.0;
+                vec4 rs = imageLoad(g_recs, q);
+                if (rs.a > 0.0) s1 += rs.rgb, s2 += rs.rgb * rs.rgb, ns_ += 1.0;
+            }
+        if (ns_ > 1.0 && moving) { // the specular indirect (the reflections): tight on glossy surfaces
+            s1 /= ns_;
+            vec3 sg = sqrt(max(s2 / ns_ - s1 * s1, vec3(0.0)));
+            float k = mix(3.0, 1.5, glossy);
+            hs.rgb = clamp(hs.rgb, s1 - k * sg - 1e-3, s1 + k * sg + 1e-3);
+        }
+        if (n > 0.0) { // the direct light: 2 sigma moving or after a light change, 4 still
+            m1 /= n;
+            vec3 sg = sqrt(max(m2 / n - m1 * m1, vec3(0.0)));
+            float k = moving || (F.frame.y & RTF_LIGHTS_CHANGED) != 0 ? 2.0 : 4.0;
+            if (moving && cam_only) k = mix(4.0, 2.0, glossy);
+            hdir.rgb = clamp(hdir.rgb, m1 - k * sg - 1e-3, m1 + k * sg + 1e-3);
+        }
+        if (ni > 1.0 && moving && !cam_only) { // the indirect light (noisier): only while things move, loose
+            i1 /= ni;
+            vec3 sg = sqrt(max(i2 / ni - i1 * i1, vec3(0.0)));
+            hd.rgb = clamp(hd.rgb, i1 - 3.0 * sg - 1e-3, i1 + 3.0 * sg + 1e-3);
+        }
+    }
+    float nd = ok ? min(hdir.a + 1.0, limit_dir) : 1.0;
+    vec3 odir = ok ? mix(hdir.rgb, dir.rgb, 1.0 / nd) : dir.rgb;
+    float ld = rt_luma(dir.rgb);
+    vec2 md = ok ? mix(mom.zw, vec2(ld, ld * ld), 1.0 / nd) : vec2(ld, ld * ld);
+    // indirect: frames with a sample nearby count
+    float nh = ok ? hd.a : 0.0, ns = ok ? hs.a : 0.0;
+    vec3 od = hd.rgb, os = hs.rgb;
+    vec2 m = ok ? mom.xy : vec2(0.0);
+    if (cd.a > 0.0) {
+        nh = min(nh + 1.0, limit);
+        float l = rt_luma(cd.rgb);
+        od = mix(ok ? hd.rgb : cd.rgb, cd.rgb, 1.0 / nh);
+        m = mix(ok ? mom.xy : vec2(l, l * l), vec2(l, l * l), 1.0 / nh);
+    }
+    if (cs.a > 0.0) {
+        ns = min(ns + 1.0, limit_s);
+        os = mix(ok ? hs.rgb : cs.rgb, cs.rgb, 1.0 / ns);
+    }
+    imageStore(g_hdir, p, vec4(odir, nd));
+    imageStore(g_hd, p, vec4(od, nh));
+    imageStore(g_hs, p, vec4(os, ns));
+    imageStore(g_mom, p, vec4(m, md));
+    // the variance of the indirect for the wavelet: temporal moments once a few frames are in, else large
+    float var = nh >= 4.0 ? max(m.y - m.x * m.x, 0.0) : max(rt_luma(od) * rt_luma(od), 1e-3) * 4.0 / max(nh, 1.0);
+    tmp_store(0, p, vec4(od, var));
+    float l = rt_luma(os);
+    tmp_store(2, p, vec4(os, l * l * 4.0 / max(ns, 1.0)));
+    // the direct light: its variance the same way (soft shadows, sampled lights)
+    float vd = nd >= 4.0 ? max(md.y - md.x * md.x, 0.0) : max(rt_luma(odir) * rt_luma(odir), 1e-3) * 4.0 / nd;
+    tmp_store(4, p, vec4(odir, vd));
+}
+
+// One a-trous step (3x3 B-spline, holes of `step`) of a channel: 0 diffuse indirect (tmp0 <-> tmp1), 1 specular
+// indirect (tmp2 <-> tmp3), 2 direct light (tmp4 <-> tmp5).
+void atrous(ivec2 p) {
+    int step = PC.a.y, ch = PC.a.z, src = PC.a.z * 2 + (PC.a.x >> 8), dst = PC.a.z * 2 + 1 - (PC.a.x >> 8);
+    if (PC.b.w > 0.0) { // DLSS RR: tmp5 holds its specular albedo guide, tmp6 takes its place
+        if (src == 5) src = 6;
+        if (dst == 5) dst = 6;
+    }
+    vec4 c = tmp_load(src, p);
+    float zp = imageLoad(g_gbz, p).x;
+    if (sky(zp)) {
+        tmp_store(dst, p, c);
+        return;
+    }
+    vec4 gp = imageLoad(g_gbn, p);
+    float rough = gp.w;
+    if (ch >= 1 && rough < 0.08) { // a mirror keeps its reflection (and highlights) sharp
+        tmp_store(dst, p, c);
+        return;
+    }
+    float lp = rt_luma(c.rgb);
+    float sigma_l = 4.0 * sqrt(max(c.a, 1e-8)) + 1e-4;
+    const float k[2] = float[2](0.5, 0.25); // 3x3 B-spline taps (holes of `step`)
+    vec3 sum = c.rgb * (k[0] * k[0]);
+    float wsum = k[0] * k[0], vsum = c.a * (k[0] * k[0]) * (k[0] * k[0]);
+    float spread = ch == 1 ? clamp(rough * 2.0, 0.1, 1.0) : 1.0;
+    for (int y = -1; y <= 1; y++)
+        for (int x = -1; x <= 1; x++) {
+            if (x == 0 && y == 0) continue;
+            ivec2 q = p + ivec2(x, y) * step;
+            if (q.x < 0 || q.y < 0 || q.x >= F.res.x || q.y >= F.res.y) continue;
+            vec4 cq = tmp_load(src, q);
+            vec4 gq = imageLoad(g_gbn, q);
+            float zq = imageLoad(g_gbz, q).x;
+            float w = k[abs(x)] * k[abs(y)] * geo_weight(zp, gp.xyz, zq, gq.xyz, 0.01 * float(step)) *
+                      exp(-abs(rt_luma(cq.rgb) - lp) / sigma_l);
+            if (ch == 1) w *= exp(-abs(gq.w - rough) * 8.0) * spread;
+            sum += cq.rgb * w;
+            wsum += w;
+            vsum += cq.a * w * w;
+        }
+    tmp_store(dst, p, vec4(sum / wsum, vsum / (wsum * wsum)));
+}
+
+// Fireflies (0.10's "vaga-lumes" of DLSS RR): a path that found a small bright light (the lava, a lamp through glass)
+// gives one sample many times the others'. The engine's own filters absorb it; a ray reconstruction given the raw frame
+// kept them as white and colored dots. With PC.b.x > 0 each raw signal is held under its temporal history's mean plus
+// PC.b.x standard deviations (the temporal pass runs for this: the moments of the history), in luminance, before RR.
+vec3 unspike(vec3 c, vec4 hist) {
+    float l = rt_luma(c);
+    float lim = rt_luma(hist.rgb) + PC.b.x * sqrt(max(hist.a, 0.0)) + PC.b.y;
+    return l > lim && l > 0.0 ? c * (lim / l) : c;
+}
+
+void composite(ivec2 p) {
+    vec3 emit = imageLoad(g_emit, p).rgb;
+    float zp = imageLoad(g_gbz, p).x;
+    if (PC.a.y == 1 && PC.b.x > 0.0) { // the normal guide of a ray reconstruction: unit normal (none on the sky), roughness 0..1
+        vec4 g = imageLoad(g_gbn, p);
+        vec3 n = sky(zp) || any(isnan(g.xyz)) || dot(g.xyz, g.xyz) < 1e-8 ? vec3(0.0) : normalize(g.xyz);
+        tmp_store(3, p, vec4(n, sky(zp) || isnan(g.w) ? 1.0 : clamp(g.w, 0.0, 1.0)));
+    }
+    if (sky(zp)) { // the world (and what transparent surfaces let through to it)
+        imageStore(g_color, p, vec4(emit, 1.0));
+        return;
+    }
+    // the filtered signals: the wavelet's last step, or the temporal history alone without the denoiser
+    bool den = (F.frame.y & RTF_DENOISE) != 0;
+    vec4 hdir = imageLoad(g_hdir, p);
+    vec3 dir = den ? tmp_load(4, p).rgb : hdir.rgb;
+    vec3 d = tmp_load(0, p).rgb, s = tmp_load(2, p).rgb;
+    if (PC.a.y == 1) { // raw: this frame's signals as they came (a ray reconstruction filters them, rt_engine.h)
+        dir = imageLoad(g_direct, p).rgb;
+        d = imageLoad(g_recd, p).rgb;
+        s = imageLoad(g_recs, p).rgb;
+        if (PC.b.x > 0.0) { // under the histories the temporal pass left in tmp4 (direct), tmp0 (diffuse), tmp2 (specular)
+            dir = PC.b.z > 0.0 ? tmp_load(4, p).rgb : unspike(dir, tmp_load(4, p)); // (the short history: rt_engine.c)
+            d = unspike(d, tmp_load(0, p));
+            s = unspike(s, tmp_load(2, p));
+        }
+    }
+    vec3 ad = imageLoad(g_albd, p).rgb, as_ = imageLoad(g_albs, p).rgb;
+    vec3 c = emit + max(ad + as_, vec3(0.02)) * dir + ad * d + as_ * s;
+    int vm = F.view.x; // the view modes of the light (rt_engine.h): the signals on a neutral surface instead of the materials
+    if (vm == RT_VIEW_LIGHTING_ONLY) c = 0.5 * (dir + d);
+    else if (vm == RT_VIEW_DETAIL_LIGHTING) c = 0.54 * dir + 0.5 * d + 0.04 * s;
+    else if (vm == RT_VIEW_NORMALS) c = imageLoad(g_gbn, p).xyz * 0.5 + 0.5;
+    else if (vm == RT_VIEW_ALBEDO) c = ad + as_;
+    int dbg = int(F.p1.w); // debug views (TLENDER_RT_DEBUG): 1 normals, 2 direct, 3 indirect, 4 diffuse albedo, 5 histories
+    if (dbg == 1) c = imageLoad(g_gbn, p).xyz * 0.5 + 0.5;
+    else if (dbg == 2) c = max(ad + as_, vec3(0.02)) * dir;
+    else if (dbg == 3) c = ad * d + as_ * s;
+    else if (dbg == 4) c = ad;
+    else if (dbg == 5) c = vec3(hdir.a / float(max(F.frame.z, 1)), tmp_load(0, p).a, imageLoad(g_hd, p).a / float(max(F.frame.z, 1)));
+    if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
+    imageStore(g_color, p, vec4(c, 1.0));
+}
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (p.x >= F.res.x || p.y >= F.res.y) return;
+    int mode = PC.a.x & 255;
+    if (mode == MODE_RECON) reconstruct(p);
+    else if (mode == MODE_TEMPORAL) temporal(p);
+    else if (mode == MODE_ATROUS) atrous(p);
+    else composite(p);
+}

@@ -1,0 +1,665 @@
+frame 1
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 0 0
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 1 -0
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 2 0
+val OB DrvRig pose.bones["eul_zxy"].rotation_euler 0 2
+val OB DrvRig pose.bones["eul_zxy"].rotation_euler 2 0.299999982
+val OB DrvRig pose.bones["eul_part"].rotation_euler 0 0.327194691
+val OB DrvRig pose.bones["hidden"].hide 0 0
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].mute 0 1
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].influence 0 1
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].use_stretch 0 1
+val OB DrvRig pose.bones["ct"].constraints["CopyLoc"].head_tail 0 0
+val OB DrvRig pose.bones["ct"].constraints["CopyLoc"].use_y 0 1
+val OB DrvRig pose.bones["ld"].constraints["LimitDist"].distance 0 2.73606801
+val OB DrvRig pose.bones["st"].constraints["StretchTo"].rest_length 0 1
+val OB DrvRig pose.bones["st"].constraints["StretchTo"].bulge 0 1
+val OB DrvRig pose.bones["warm"].constraints["Armature"].targets[1].weight 0 0
+val AR DrvRig bones["bb"].bbone_easein 0 0
+val AR DrvRig bones["bb"].bbone_easeout 0 1
+val OB DrvRig pose.bones["bb"].bbone_curveinx 0 0.176400736
+val OB DrvRig pose.bones["drv_out"].location 0 1
+val OB DrvRig pose.bones["drv_out"].location 1 0
+val OB DrvRig pose.bones["drv_out"].location 2 1
+val OB DrvRig pose.bones["drv_out"].scale 0 1
+val OB DrvRig pose.bones["drv_out"].scale 1 1
+val OB DrvRig pose.bones["drv_out"].rotation_euler 0 0
+val OB DrvRig pose.bones["drv_out"].rotation_euler 1 -0
+val OB DrvRig pose.bones["drv_out"].rotation_euler 2 0
+val OB DrvRig pose.bones["fm"].location 0 0.100000001
+val OB DrvRig pose.bones["fm"].location 1 0.247760117
+val OB DrvRig pose.bones["fm"].location 2 0
+val OB DrvRig pose.bones["fm"].scale 0 1
+val OB DrvRig pose.bones["fm"].scale 1 1
+val OB DrvRig pose.bones["fm"].scale 2 1
+val OB DrvRig pose.bones["fm"].rotation_euler 0 0
+val OB DrvRig pose.bones["fm"].rotation_euler 1 1
+val OB DrvEmpty location 0 0
+val OB DrvEmpty location 1 0.50999999
+val OB DrvEmpty location 2 1.62566376
+val OB DrvEmpty rotation_euler 0 0.100000001
+val OB DrvEmpty rotation_euler 1 1.11000001
+val OB DrvEmpty rotation_euler 2 0
+val OB DrvEmpty scale 0 1
+val OB DrvEmpty scale 1 1
+val OB DrvEmpty ["driven"] 0 2
+val OB DrvEmpty hide_render 0 0
+val KE DrvMesh key_blocks["KeyA"].value 0 0
+val KE DrvMesh key_blocks["KeyB"].slider_max 0 1
+val KE DrvMesh key_blocks["KeyB"].slider_min 0 0
+val KE DrvMesh key_blocks["KeyB"].value 0 0.200000003
+val OB DrvMesh modifiers["Subdivision"].levels 0 0
+val OB DrvMesh modifiers["Subdivision"].show_render 0 1
+val NT DrvMesh nodes["Principled BSDF"].inputs[2].default_value 0 0.100000001
+val NT DrvMesh nodes["Principled BSDF"].inputs[0].default_value 1 0
+val OB DrvEmpty scale 2 1.10000002
+val CA DrvCam lens 0 35
+val CA DrvCam dof.aperture_fstop 0 2.9000001
+val LA DrvLamp energy 0 100
+val LA DrvLamp color 0 1
+val OB DrvLamp location 0 3.5
+val OB DrvHair modifiers["ParticleSystem"].show_viewport 0 0
+val OB DrvHair modifiers["ParticleSystem"].show_render 0 0
+bone root 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1
+bone ctrl 1 0 0 0 0 0.832050264 -0.554700255 0 0 0.554700255 0.832050264 1 0 0 0 1
+bone props 1 0 0 1 0 1 0 0 0 0 1 0 0 0 0 1
+bone tgt 1 0 0 2 0 1 0 1 0 0 1 1 0 0 0 1
+bone eul_xyz 1 0 0 0 0 0.928476751 -0.3713907 1 0 0.3713907 0.928476691 0 0 0 0 1
+bone eul_zxy 0.955336511 -0.295520186 0 0.5 -0.259613305 -0.839259326 -0.477749825 1 0.141184703 0.456411779 -0.878495991 0 0 0 0 1
+bone eul_part 0.921060979 0.125154316 0.368758798 1 0 0.946947634 -0.321387827 1 -0.389418334 0.296017766 0.872196555 0 0 0 0 1
+bone hidden 1 0 0 1.5 0 1 0 1 0 0 1 0 0 0 0 1
+bone ik_a 1 0 0 3 0 0.0995037109 -0.995037138 0 0 0.995037138 0.0995038748 0 0 0 0 1
+bone ik_b 1 0 0 3 0 -0.0995037183 -0.995037138 0.099999994 0 0.995037198 -0.0995035544 1 0 0 0 1
+bone ct 1 0 0 0 0 1 0 0 0 0 1 1 0 0 0 1
+bone ld 1 0 0 4.38144159 0 1 0 0.0474233627 0 0 1 0.0474233627 0 0 0 1
+bone st 0.203914076 -3 -0.115062147 5 0.115062147 1 -0.510746479 0 0.496680081 0.99999994 0.165560037 0 0 0 0 1
+bone bb 1 0 0 6 0 0 -1 0 0 1 0 0 0 0 0 1
+bone drv_out 1 0 0 8 0 1 0 0 0 0 1 1 0 0 0 1
+bone fm 0.540302277 0 0.841470957 7.5999999 0 1 0 0.247760117 -0.841470957 0 0.540302277 0 0 0 0 1
+bone wsrc_a 1 0 0 8 0 1 0 0 0 0 1 0 0 0 0 1
+bone wsrc_b 1 0 0 8 0 1 0 2 0 0 1 0 0 0 0 1
+bone warm 1 0 0 8 0 1 0 1 0 0 1 0 0 0 0 1
+obj DrvEmpty 0.444661498 0.0894206613 0.980346322 0 0 0.995004177 -0.109816767 0.50999999 -0.895698667 0.0443920791 0.486684084 1.62566376 0 0 0 1
+obj DrvLamp 1 0 0 3.5 0 1 0 0 0 0 1 0 0 0 0 1
+frame 3
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 0 0.69813174
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 1 0.159451187
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 2 0.202962965
+val OB DrvRig pose.bones["eul_zxy"].rotation_euler 0 2.45197797
+val OB DrvRig pose.bones["eul_zxy"].rotation_euler 2 0.465907007
+val OB DrvRig pose.bones["eul_part"].rotation_euler 0 0.841470957
+val OB DrvRig pose.bones["hidden"].hide 0 0
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].mute 0 1
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].influence 0 1
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].use_stretch 0 1
+val OB DrvRig pose.bones["ct"].constraints["CopyLoc"].head_tail 0 0.183703706
+val OB DrvRig pose.bones["ct"].constraints["CopyLoc"].use_y 0 1
+val OB DrvRig pose.bones["ld"].constraints["LimitDist"].distance 0 2.73092771
+val OB DrvRig pose.bones["st"].constraints["StretchTo"].rest_length 0 1.09185183
+val OB DrvRig pose.bones["st"].constraints["StretchTo"].bulge 0 1.18370366
+val OB DrvRig pose.bones["warm"].constraints["Armature"].targets[1].weight 0 0.183703706
+val AR DrvRig bones["bb"].bbone_easein 0 0.367407411
+val AR DrvRig bones["bb"].bbone_easeout 0 0.777777791
+val OB DrvRig pose.bones["bb"].bbone_curveinx 0 0.321336329
+val OB DrvRig pose.bones["drv_out"].location 0 0.967518508
+val OB DrvRig pose.bones["drv_out"].location 1 0.195606261
+val OB DrvRig pose.bones["drv_out"].location 2 1.02690756
+val OB DrvRig pose.bones["drv_out"].scale 0 1.10000002
+val OB DrvRig pose.bones["drv_out"].scale 1 1.07407403
+val OB DrvRig pose.bones["drv_out"].rotation_euler 0 0.468432277
+val OB DrvRig pose.bones["drv_out"].rotation_euler 1 0.462531298
+val OB DrvRig pose.bones["drv_out"].rotation_euler 2 0.408214509
+val OB DrvRig pose.bones["fm"].location 0 0.198601261
+val OB DrvRig pose.bones["fm"].location 1 0.409475863
+val OB DrvRig pose.bones["fm"].location 2 0.367407411
+val OB DrvRig pose.bones["fm"].scale 0 1
+val OB DrvRig pose.bones["fm"].scale 1 1.5511111
+val OB DrvRig pose.bones["fm"].scale 2 1.27555549
+val OB DrvRig pose.bones["fm"].rotation_euler 0 0
+val OB DrvRig pose.bones["fm"].rotation_euler 1 1
+val OB DrvEmpty location 0 1.99111104
+val OB DrvEmpty location 1 0.529999971
+val OB DrvEmpty location 2 1.59808469
+val OB DrvEmpty rotation_euler 0 0.299999982
+val OB DrvEmpty rotation_euler 1 1.53362727
+val OB DrvEmpty rotation_euler 2 0.249999985
+val OB DrvEmpty scale 0 1.18370366
+val OB DrvEmpty scale 1 1.09185183
+val OB DrvEmpty ["driven"] 0 6
+val OB DrvEmpty hide_render 0 0
+val KE DrvMesh key_blocks["KeyA"].value 0 0.183703706
+val KE DrvMesh key_blocks["KeyB"].slider_max 0 1.18370366
+val KE DrvMesh key_blocks["KeyB"].slider_min 0 -0.183703706
+val KE DrvMesh key_blocks["KeyB"].value 0 0.600000024
+val OB DrvMesh modifiers["Subdivision"].levels 0 0
+val OB DrvMesh modifiers["Subdivision"].show_render 0 1
+val NT DrvMesh nodes["Principled BSDF"].inputs[2].default_value 0 0.191851854
+val NT DrvMesh nodes["Principled BSDF"].inputs[0].default_value 1 0.183703706
+val OB DrvEmpty scale 2 1.37555552
+val CA DrvCam lens 0 38.6740723
+val CA DrvCam dof.aperture_fstop 0 3.0999999
+val LA DrvLamp energy 0 300
+val LA DrvLamp color 0 0.90814817
+val OB DrvLamp location 0 3.86740732
+val OB DrvHair modifiers["ParticleSystem"].show_viewport 0 1
+val OB DrvHair modifiers["ParticleSystem"].show_render 0 0
+bone root 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1
+bone ctrl 1.26518154 -0.0486506633 0.224059016 0.222222239 0.274944693 0.381417274 -0.907911837 -0.328711301 -0.0640698448 0.676085949 0.528326154 1.22598898 0 0 0 1
+bone props 1 0 0 1 0 1 0 0 0 0 1 0 0 0 0 1
+bone tgt 1 0 0 2 0 1 0 1 0 0 1 1 0 0 0 1
+bone eul_xyz 0.967048585 -0.0544487946 0.248701364 0 0.243749171 0.480058908 -0.842692077 1 -0.0735077262 0.875544906 0.477512091 0 0 0 0 1
+bone eul_zxy 0.893414497 -0.449233323 0 0.5 -0.448755801 -0.892464876 -0.046097219 1 0.0207083672 0.0411838591 -0.998936951 0 0 0 0 1
+bone eul_part 0.962750435 0.201610476 0.180179954 1 0 0.666366756 -0.745624125 1 -0.270391554 0.71784997 0.641544878 0 0 0 0 1
+bone hidden 1 0 0 1.5 0 1 0 1 0 0 1 0 0 0 0 1
+bone ik_a 1 0 0 3 0 0.0995037109 -0.995037138 0 0 0.995037138 0.0995038748 0 0 0 0 1
+bone ik_b 1 0 0 3 0 -0.0995037183 -0.995037138 0.099999994 0 0.995037198 -0.0995035544 1 0 0 0 1
+bone ct 1 0 0 0.218999833 0 1 0 -0.303447992 0 0 1 1.27076972 0 0 0 1
+bone ld 1 0 0 4.37696743 0 1 0 0.0492129922 0 0 1 0.0492129922 0 0 0 1
+bone st 0.192401081 -2.74762535 -0.108565733 5 0.108565733 0.915875196 -0.481909692 0 0.468637526 0.915875077 0.156212509 0 0 0 0 1
+bone bb 1 0 0 6 0 0 -1 0 0 1 0 0 0 0 0 1
+bone drv_out 0.903529823 -0.181842327 0.544659734 7.96751833 0.390785754 0.965521455 -0.256336689 0.195606261 -0.490836352 0.433977783 0.798521936 1.02690756 0 0 0 1
+bone fm 0.540302277 0 1.07334292 7.69860125 0 1.5511111 0 0.409475863 -0.841470957 0 0.68918556 0.367407411 0 0 0 1
+bone wsrc_a 1 0 0 8 0 1 0 0 0 0 1 0 0 0 0 1
+bone wsrc_b 1 0 0 8 0 1 0 2 0 0 1 0 0 0 0 1
+bone warm 1 0 0 8 0 1 0 1 0 0 1 0 0 0 0 1
+obj DrvEmpty 0.0426195636 0.0543539152 1.37295699 1.99111104 0.0108825611 1.09043217 -0.0689736754 0.529999971 -1.18288612 0.0119903646 0.048833292 1.59808469 0 0 0 1
+obj DrvLamp 1 0 0 3.86740732 0 1 0 0 0 0 1 0 0 0 0 1
+frame 4
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 0 0.942477822
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 1 0.321288556
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 2 0.324999958
+val OB DrvRig pose.bones["eul_zxy"].rotation_euler 0 2.61017013
+val OB DrvRig pose.bones["eul_zxy"].rotation_euler 2 0.680506408
+val OB DrvRig pose.bones["eul_part"].rotation_euler 0 0.971937895
+val OB DrvRig pose.bones["hidden"].hide 0 0
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].mute 0 1
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].influence 0 1
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].use_stretch 0 1
+val OB DrvRig pose.bones["ct"].constraints["CopyLoc"].head_tail 0 0.349999994
+val OB DrvRig pose.bones["ct"].constraints["CopyLoc"].use_y 0 1
+val OB DrvRig pose.bones["ld"].constraints["LimitDist"].distance 0 2.75111532
+val OB DrvRig pose.bones["st"].constraints["StretchTo"].rest_length 0 1.17499995
+val OB DrvRig pose.bones["st"].constraints["StretchTo"].bulge 0 1.35000002
+val OB DrvRig pose.bones["warm"].constraints["Armature"].targets[1].weight 0 0.349999994
+val AR DrvRig bones["bb"].bbone_easein 0 0.700000048
+val AR DrvRig bones["bb"].bbone_easeout 0 0.700000048
+val OB DrvRig pose.bones["bb"].bbone_curveinx 0 0.391501874
+val OB DrvRig pose.bones["drv_out"].location 0 0.923380494
+val OB DrvRig pose.bones["drv_out"].location 1 0.437337905
+val OB DrvRig pose.bones["drv_out"].location 2 1.02535176
+val OB DrvRig pose.bones["drv_out"].scale 0 1.10000002
+val OB DrvRig pose.bones["drv_out"].scale 1 1.10000002
+val OB DrvRig pose.bones["drv_out"].rotation_euler 0 0.657205045
+val OB DrvRig pose.bones["drv_out"].rotation_euler 1 0.643501163
+val OB DrvRig pose.bones["drv_out"].rotation_euler 2 0.942396462
+val OB DrvRig pose.bones["fm"].location 0 0.299500018
+val OB DrvRig pose.bones["fm"].location 1 0.520735502
+val OB DrvRig pose.bones["fm"].location 2 0.699999988
+val OB DrvRig pose.bones["fm"].scale 0 1
+val OB DrvRig pose.bones["fm"].scale 1 1.04999995
+val OB DrvRig pose.bones["fm"].scale 2 1.52499998
+val OB DrvRig pose.bones["fm"].rotation_euler 0 0
+val OB DrvRig pose.bones["fm"].rotation_euler 1 1
+val OB DrvEmpty location 0 3.29999971
+val OB DrvEmpty location 1 0.540000021
+val OB DrvEmpty location 2 1.63862121
+val OB DrvEmpty rotation_euler 0 0.400000006
+val OB DrvEmpty rotation_euler 1 1.86667049
+val OB DrvEmpty rotation_euler 2 0.400000006
+val OB DrvEmpty scale 0 1.35000002
+val OB DrvEmpty scale 1 1.17499995
+val OB DrvEmpty ["driven"] 0 8
+val OB DrvEmpty hide_render 0 0
+val KE DrvMesh key_blocks["KeyA"].value 0 0.349999994
+val KE DrvMesh key_blocks["KeyB"].slider_max 0 1.35000002
+val KE DrvMesh key_blocks["KeyB"].slider_min 0 -0.349999994
+val KE DrvMesh key_blocks["KeyB"].value 0 0.800000012
+val OB DrvMesh modifiers["Subdivision"].levels 0 0
+val OB DrvMesh modifiers["Subdivision"].show_render 0 1
+val NT DrvMesh nodes["Principled BSDF"].inputs[2].default_value 0 0.275000006
+val NT DrvMesh nodes["Principled BSDF"].inputs[0].default_value 1 0.349999994
+val OB DrvEmpty scale 2 1.625
+val CA DrvCam lens 0 42
+val CA DrvCam dof.aperture_fstop 0 3.20000005
+val LA DrvLamp energy 0 400
+val LA DrvLamp color 0 0.824999988
+val OB DrvLamp location 0 4.19999981
+val OB DrvHair modifiers["ParticleSystem"].show_viewport 0 1
+val OB DrvHair modifiers["ParticleSystem"].show_render 0 0
+bone root 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1
+bone ctrl 1.25263155 -0.0442105234 0.486315757 0.300000012 0.613089681 0.222755939 -0.924889624 -0.443760186 -0.1226179 0.662136853 0.343622148 1.30508506 0 0 0 1
+bone props 1 0 0 1 0 1 0 0 0 0 1 0 0 0 0 1
+bone tgt 1 0 0 2 0 1 0 1 0 0 1 1 0 0 0 1
+bone eul_xyz 0.899158776 0.0544199273 0.434225708 0 0.398581386 0.307831109 -0.863928854 1 -0.180683076 0.949883401 0.255098224 0 0 0 0 1
+bone eul_zxy 0.777254164 -0.62918669 0 0.5 -0.625239134 -0.77237761 0.111844152 1 -0.0703708529 -0.0869313776 -0.993725777 0 0 0 0 1
+bone eul_part 0.990112364 0.115865581 0.0790738836 1 0 0.563699901 -0.82597965 1 -0.140276551 0.817812681 0.558126271 0 0 0 0 1
+bone hidden 1 0 0 1.5 0 1 0 1 0 0 1 0 0 0 0 1
+bone ik_a 1 0 0 3 0 0.0995037109 -0.995037138 0 0 0.995037138 0.0995038748 0 0 0 0 1
+bone ik_b 1 0 0 3 0 -0.0995037183 -0.995037138 0.099999994 0 0.995037198 -0.0995035544 1 0 0 0 1
+bone ct 1 0 0 0.294420898 0 1 0 -0.415649652 0 0 1 1.38864303 0 0 0 1
+bone ld 1 0 0 4.3945384 0 1 0 0.0421845913 0 0 1 0.0421845913 0 0 0 1
+bone st 0.184332043 -2.55319142 -0.104012638 5 0.104012638 0.851063848 -0.461699069 0 0.44898349 0.851063788 0.149661168 0 0 0 0 1
+bone bb 1 0 0 6 0 0 -1 0 0 1 0 0 0 0 0 1
+bone drv_out 0.517308891 -0.467488945 0.7734465 7.92338037 0.711892843 0.838118672 0.0251559094 0.437337905 -0.660000026 0.537597656 0.633362174 1.02535176 0 0 0 1
+bone fm 0.540302277 0 1.28324318 7.79949999 0 1.04999995 0 0.520735502 -0.841470957 0 0.82396096 0.699999988 0 0 0 1
+bone wsrc_a 1 0 0 8 0 1 0 0 0 0 1 0 0 0 0 1
+bone wsrc_b 1 0 0 8 0 1 0 2 0 0 1 0 0 0 0 1
+bone warm 0.99999994 0 0 7.99999952 0 0.99999994 0 0.99999994 0 0 0.99999994 0 0 0 0 0.99999994
+obj DrvEmpty -0.362555206 -0.0183128603 1.56509769 3.29999971 -0.153285891 1.16725743 -0.0253262985 0.540000021 -1.29133928 -0.13341549 -0.436409026 1.63862121 0 0 0 1
+obj DrvLamp 1 0 0 4.19999981 0 1 0 0 0 0 1 0 0 0 0 1
+frame 6
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 0 -0.139626339
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 1 0.967930138
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 2 0.224629641
+val OB DrvRig pose.bones["eul_zxy"].rotation_euler 0 2.92244601
+val OB DrvRig pose.bones["eul_zxy"].rotation_euler 2 0.622262597
+val OB DrvRig pose.bones["eul_part"].rotation_euler 0 0.909297466
+val OB DrvRig pose.bones["hidden"].hide 0 1
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].mute 0 0
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].influence 0 1
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].use_stretch 0 1
+val OB DrvRig pose.bones["ct"].constraints["CopyLoc"].head_tail 0 0.667777896
+val OB DrvRig pose.bones["ct"].constraints["CopyLoc"].use_y 0 0
+val OB DrvRig pose.bones["ld"].constraints["LimitDist"].distance 0 2.9151299
+val OB DrvRig pose.bones["st"].constraints["StretchTo"].rest_length 0 1.33388889
+val OB DrvRig pose.bones["st"].constraints["StretchTo"].bulge 0 1.66777778
+val OB DrvRig pose.bones["warm"].constraints["Armature"].targets[1].weight 0 0.667777896
+val AR DrvRig bones["bb"].bbone_easein 0 1.33555567
+val AR DrvRig bones["bb"].bbone_easeout 0 1.04444444
+val OB DrvRig pose.bones["bb"].bbone_curveinx 0 0.342228264
+val OB DrvRig pose.bones["drv_out"].location 0 0.857543647
+val OB DrvRig pose.bones["drv_out"].location 1 0.98878181
+val OB DrvRig pose.bones["drv_out"].location 2 1.00180256
+val OB DrvRig pose.bones["drv_out"].scale 0 1.20000005
+val OB DrvRig pose.bones["drv_out"].scale 1 0.955555558
+val OB DrvRig pose.bones["drv_out"].rotation_euler 0 0.0756656379
+val OB DrvRig pose.bones["drv_out"].rotation_euler 1 -0.168191597
+val OB DrvRig pose.bones["drv_out"].rotation_euler 2 0.785422027
+val OB DrvRig pose.bones["fm"].location 0 0.523074389
+val OB DrvRig pose.bones["fm"].location 1 0.598951936
+val OB DrvRig pose.bones["fm"].location 2 1.33555579
+val OB DrvRig pose.bones["fm"].scale 0 1.5
+val OB DrvRig pose.bones["fm"].scale 1 1.00333357
+val OB DrvRig pose.bones["fm"].scale 2 2.00166678
+val OB DrvRig pose.bones["fm"].rotation_euler 0 0
+val OB DrvRig pose.bones["fm"].rotation_euler 1 1
+val OB DrvEmpty location 0 4.94000053
+val OB DrvEmpty location 1 0.560000002
+val OB DrvEmpty location 2 2.28747582
+val OB DrvEmpty rotation_euler 0 0.600000024
+val OB DrvEmpty rotation_euler 1 2.60136366
+val OB DrvEmpty rotation_euler 2 1.04999995
+val OB DrvEmpty scale 0 1.66777778
+val OB DrvEmpty scale 1 1.33222222
+val OB DrvEmpty ["driven"] 0 12
+val OB DrvEmpty hide_render 0 1
+val KE DrvMesh key_blocks["KeyA"].value 0 0.667777896
+val KE DrvMesh key_blocks["KeyB"].slider_max 0 1.66777778
+val KE DrvMesh key_blocks["KeyB"].slider_min 0 -0.667777836
+val KE DrvMesh key_blocks["KeyB"].value 0 1.20000005
+val OB DrvMesh modifiers["Subdivision"].levels 0 1
+val OB DrvMesh modifiers["Subdivision"].show_render 0 1
+val NT DrvMesh nodes["Principled BSDF"].inputs[2].default_value 0 0.433888912
+val NT DrvMesh nodes["Principled BSDF"].inputs[0].default_value 1 0.667777896
+val OB DrvEmpty scale 2 2.10166693
+val CA DrvCam lens 0 48.3555565
+val CA DrvCam dof.aperture_fstop 0 3.4000001
+val LA DrvLamp energy 0 600
+val LA DrvLamp color 0 0.666111171
+val OB DrvLamp location 0 4.83555555
+val OB DrvHair modifiers["ParticleSystem"].show_viewport 0 0
+val OB DrvHair modifiers["ParticleSystem"].show_render 0 1
+bone root 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1
+bone ctrl 0.459825575 -0.452809185 0.767533839 -0.218518555 0.675034881 0.737793684 -0.0445486605 0.164355665 -0.495958388 0.584370136 0.650981486 1.46122301 0 0 0 1
+bone props 1 0 0 1 0 1 0 0 0 0 1 0 0 0 0 1
+bone tgt 1 0 0 2 0 1 0 1 0 0 1 1 0 0 0 1
+bone eul_xyz 0.552760661 -0.332336277 0.764204323 0 0.423184276 0.90193975 0.0861388296 1 -0.717893243 0.275785118 0.639196277 0 0 0 0 1
+bone eul_zxy 0.81256175 -0.582875133 0 0.5 -0.531176925 -0.74049139 0.411732674 1 -0.239988774 -0.334558249 -0.911304712 0 0 0 0 1
+bone eul_part 0.983303905 -0.1435882 -0.111784764 1 0 0.614300251 -0.789072394 1 0.181970879 0.77589798 0.604043841 0 0 0 0 1
+bone hidden 1 0 0 1.5 0 1 0 1 0 0 1 0 0 0 0 1
+bone ik_a 0.971223652 -0.0869333148 -0.221737087 3 -0.111853838 0.655457258 -0.746903062 0 0.210270137 0.750211656 0.626872361 0 0 0 0 1
+bone ik_b 0.383020818 -0.908137977 -0.169056386 2.91263318 0.437765211 0.339606702 -0.832483351 0.658726394 0.813422859 0.244851276 0.527628303 0.753953397 0 0 0 1
+bone ct 1 0 0 -0.327541769 0 1 0 0 0 0 1 1.60192227 0 0 0 1
+bone ld 1 0 0 4.5 0 1 0 0 0 0 1 0 0 0 0 1
+bone st 0.173751399 -2.24906278 -0.0980423167 5 0.0980423167 0.749687612 -0.435197592 0 0.423211873 0.749687552 0.141070634 0 0 0 0 1
+bone bb 1 0 0 6 0 0 -1 0 0 1 0 0 0 0 0 1
+bone drv_out 0.836534739 -0.682312667 -0.0645740628 7.85754347 0.836574674 0.665179908 -0.171484992 0.98878181 0.200879693 0.0712144673 0.983068228 1.00180256 0 0 0 1
+bone fm 0.810453415 0 1.68434441 8.02307415 0 1.00333357 0 0.598951936 -1.26220644 0 1.08150518 1.33555579 0 0 0 1
+bone wsrc_a 1 0 0 8 0 1 0 0 0 0 1 0 0 0 0 1
+bone wsrc_b 1 0 0 8 0 1 0 2 0 0 1 0 0 0 0 1
+bone warm 1 0 0 8 0 1 0 1 0 0 1 0 0 0 0 1
+obj DrvEmpty -0.711661518 -0.761250019 1.47327137 4.94000053 -1.2406503 0.882696986 0.183409572 0.560000002 -0.857792199 -0.645105004 -1.48756051 2.28747582 0 0 0 1
+obj DrvLamp 1 0 0 4.83555555 0 1 0 0 0 0 1 0 0 0 0 1
+frame 7
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 0 -0.942477643
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 1 1.12428892
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 2 0.200000003
+val OB DrvRig pose.bones["eul_zxy"].rotation_euler 0 2.83205032
+val OB DrvRig pose.bones["eul_zxy"].rotation_euler 2 0.65299052
+val OB DrvRig pose.bones["eul_part"].rotation_euler 0 0.72308588
+val OB DrvRig pose.bones["hidden"].hide 0 1
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].mute 0 0
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].influence 0 0.899999976
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].use_stretch 0 1
+val OB DrvRig pose.bones["ct"].constraints["CopyLoc"].head_tail 0 0.800000012
+val OB DrvRig pose.bones["ct"].constraints["CopyLoc"].use_y 0 0
+val OB DrvRig pose.bones["ld"].constraints["LimitDist"].distance 0 2.99849558
+val OB DrvRig pose.bones["st"].constraints["StretchTo"].rest_length 0 1.39999998
+val OB DrvRig pose.bones["st"].constraints["StretchTo"].bulge 0 1.79999995
+val OB DrvRig pose.bones["warm"].constraints["Armature"].targets[1].weight 0 0.800000012
+val AR DrvRig bones["bb"].bbone_easein 0 1.60000002
+val AR DrvRig bones["bb"].bbone_easeout 0 1.30000007
+val OB DrvRig pose.bones["bb"].bbone_curveinx 0 0.370306015
+val OB DrvRig pose.bones["drv_out"].location 0 0.792118013
+val OB DrvRig pose.bones["drv_out"].location 1 1.11719859
+val OB DrvRig pose.bones["drv_out"].location 2 0.978194654
+val OB DrvRig pose.bones["drv_out"].scale 0 1.20000005
+val OB DrvRig pose.bones["drv_out"].scale 1 0.800000012
+val OB DrvRig pose.bones["drv_out"].rotation_euler 0 -0.0209915023
+val OB DrvRig pose.bones["drv_out"].rotation_euler 1 -0.489957362
+val OB DrvRig pose.bones["drv_out"].rotation_euler 2 0.857274294
+val OB DrvRig pose.bones["fm"].location 0 0.628000021
+val OB DrvRig pose.bones["fm"].location 1 0.573150039
+val OB DrvRig pose.bones["fm"].location 2 1.5
+val OB DrvRig pose.bones["fm"].scale 0 2
+val OB DrvRig pose.bones["fm"].scale 1 1.4000001
+val OB DrvRig pose.bones["fm"].scale 2 2.20000005
+val OB DrvRig pose.bones["fm"].rotation_euler 0 0
+val OB DrvRig pose.bones["fm"].rotation_euler 1 1
+val OB DrvEmpty location 0 5.4000001
+val OB DrvEmpty location 1 0.569999993
+val OB DrvEmpty location 2 2.6073699
+val OB DrvEmpty rotation_euler 0 0.700000048
+val OB DrvEmpty rotation_euler 1 2.92718172
+val OB DrvEmpty rotation_euler 2 1.14999998
+val OB DrvEmpty scale 0 1.79999995
+val OB DrvEmpty scale 1 1.20000005
+val OB DrvEmpty ["driven"] 0 14
+val OB DrvEmpty hide_render 0 1
+val KE DrvMesh key_blocks["KeyA"].value 0 0.800000012
+val KE DrvMesh key_blocks["KeyB"].slider_max 0 1.79999995
+val KE DrvMesh key_blocks["KeyB"].slider_min 0 -0.800000012
+val KE DrvMesh key_blocks["KeyB"].value 0 1.39999998
+val OB DrvMesh modifiers["Subdivision"].levels 0 1
+val OB DrvMesh modifiers["Subdivision"].show_render 0 1
+val NT DrvMesh nodes["Principled BSDF"].inputs[2].default_value 0 0.49999994
+val NT DrvMesh nodes["Principled BSDF"].inputs[0].default_value 1 0.800000012
+val OB DrvEmpty scale 2 2.29999995
+val CA DrvCam lens 0 51
+val CA DrvCam dof.aperture_fstop 0 3.5
+val LA DrvLamp energy 0 700
+val LA DrvLamp color 0 0.600000024
+val OB DrvLamp location 0 5.0999999
+val OB DrvHair modifiers["ParticleSystem"].show_viewport 0 0
+val OB DrvHair modifiers["ParticleSystem"].show_render 0 1
+bone root 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1
+bone ctrl 0.266666651 -0.866666675 0.599999964 -0.400000006 0.582979083 0.820086122 0.239826217 0.443760157 -0.478564769 0.516088784 0.626484931 1.41602516 0 0 0 1
+bone props 1 0 0 1 0 1 0 0 0 0 1 0 0 0 0 1
+bone tgt 1 0 0 2 0 1 0 1 0 0 1 1 0 0 0 1
+bone eul_xyz 0.423210382 -0.831930995 0.358864605 0 0.414632946 0.530010462 0.739708424 1 -0.805588305 -0.164255187 0.569251895 0 0 0 0 1
+bone eul_zxy 0.794270396 -0.60756439 0 0.5 -0.573997796 -0.750388741 0.32778576 1 -0.199150965 -0.260350525 -0.944752097 0 0 0 0 1
+bone eul_part 0.942507327 -0.221131012 -0.250561357 1 0 0.749767363 -0.6617015 1 0.334185451 0.623658538 0.706661224 0 0 0 0 1
+bone hidden 1 0 0 1.5 0 1 0 1 0 0 1 0 0 0 0 1
+bone ik_a 0.980511487 0.0144488411 -0.195930064 3 -0.159625858 0.639970899 -0.751635849 0 0.114529453 0.768262744 0.629805744 0 0 0 0 1
+bone ik_b 0.405236155 -0.910041034 -0.0872270688 3.01452088 0.382932931 0.255604446 -0.887709618 0.643162787 0.83014822 0.326329798 0.452065408 0.772094548 0 0 0 1
+bone ct 1 0 0 -0.649984896 0 1 0 0 0 0 1 1.56488788 0 0 0 1
+bone ld 1 0 0 4.5 0 1 0 0 0 0 1 0 0 0 0 1
+bone st 0.170877099 -2.14285707 -0.0964204445 5 0.0964204445 0.714285731 -0.427998275 0 0.41621086 0.714285672 0.138736963 0 0 0 0 1
+bone bb 1 0 0 6 0 0 -1 0 0 1 0 0 0 0 0 1
+bone drv_out 0.693000734 -0.599543929 -0.323802203 7.79211807 0.800535619 0.529459655 -0.341977298 1.11719859 0.564705968 -0.0148164425 0.882158518 0.978194654 0 0 0 1
+bone fm 1.08060455 0 1.8512361 8.12800026 0 1.4000001 0 0.573150039 -1.68294191 0 1.18866503 1.5 0 0 0 1
+bone wsrc_a 1 0 0 8 0 1 0 0 0 0 1 0 0 0 0 1
+bone wsrc_b 1 0 0 8 0 1 0 2 0 0 1 0 0 0 0 1
+bone warm 1 0 0 8 0 1 0 1 0 0 1 0 0 0 0 1
+obj DrvEmpty -0.71844101 -0.770554066 1.50533783 5.4000001 -1.60535395 0.525050759 -0.263613313 0.569999993 -0.382989407 -0.75535965 -1.71885598 2.6073699 0 0 0 1
+obj DrvLamp 1 0 0 5.0999999 0 1 0 0 0 0 1 0 0 0 0 1
+frame 9
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 0 -1.79768884
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 1 -0.318067729
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 2 0.509629667
+val OB DrvRig pose.bones["eul_zxy"].rotation_euler 0 1.85413432
+val OB DrvRig pose.bones["eul_zxy"].rotation_euler 2 1.56935751
+val OB DrvRig pose.bones["eul_part"].rotation_euler 0 0.141120002
+val OB DrvRig pose.bones["hidden"].hide 0 1
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].mute 0 0
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].influence 0 0.974814832
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].use_stretch 0 0
+val OB DrvRig pose.bones["ct"].constraints["CopyLoc"].head_tail 0 0.974814832
+val OB DrvRig pose.bones["ct"].constraints["CopyLoc"].use_y 0 0
+val OB DrvRig pose.bones["ld"].constraints["LimitDist"].distance 0 2.57018805
+val OB DrvRig pose.bones["st"].constraints["StretchTo"].rest_length 0 1.48740745
+val OB DrvRig pose.bones["st"].constraints["StretchTo"].bulge 0 1.97481489
+val OB DrvRig pose.bones["warm"].constraints["Armature"].targets[1].weight 0 0.974814832
+val AR DrvRig bones["bb"].bbone_easein 0 1.94962966
+val AR DrvRig bones["bb"].bbone_easeout 0 1.57222223
+val OB DrvRig pose.bones["bb"].bbone_curveinx 0 0.441881746
+val OB DrvRig pose.bones["drv_out"].location 0 0.781389952
+val OB DrvRig pose.bones["drv_out"].location 1 -0.456765443
+val OB DrvRig pose.bones["drv_out"].location 2 1.03860831
+val OB DrvRig pose.bones["drv_out"].scale 0 1.29999995
+val OB DrvRig pose.bones["drv_out"].scale 1 0.650000095
+val OB DrvRig pose.bones["drv_out"].rotation_euler 0 -0.22340332
+val OB DrvRig pose.bones["drv_out"].rotation_euler 1 0.0619637072
+val OB DrvRig pose.bones["drv_out"].rotation_euler 2 1.05398154
+val OB DrvRig pose.bones["fm"].location 0 0.777460217
+val OB DrvRig pose.bones["fm"].location 1 0.489152849
+val OB DrvRig pose.bones["fm"].location 2 1.5
+val OB DrvRig pose.bones["fm"].scale 0 2.5
+val OB DrvRig pose.bones["fm"].scale 1 1.92444444
+val OB DrvRig pose.bones["fm"].scale 2 2.46222234
+val OB DrvRig pose.bones["fm"].rotation_euler 0 0
+val OB DrvRig pose.bones["fm"].rotation_euler 1 1
+val OB DrvEmpty location 0 5.91555595
+val OB DrvEmpty location 1 0.589999974
+val OB DrvEmpty location 2 3.07109451
+val OB DrvEmpty rotation_euler 0 0.899999976
+val OB DrvEmpty rotation_euler 1 3.35216117
+val OB DrvEmpty rotation_euler 2 1.39999998
+val OB DrvEmpty scale 0 1.97481489
+val OB DrvEmpty scale 1 1.02518511
+val OB DrvEmpty ["driven"] 0 18
+val OB DrvEmpty hide_render 0 1
+val KE DrvMesh key_blocks["KeyA"].value 0 0.974814832
+val KE DrvMesh key_blocks["KeyB"].slider_max 0 1.97481489
+val KE DrvMesh key_blocks["KeyB"].slider_min 0 -0.974814832
+val KE DrvMesh key_blocks["KeyB"].value 0 1.79999995
+val OB DrvMesh modifiers["Subdivision"].levels 0 1
+val OB DrvMesh modifiers["Subdivision"].show_render 0 0
+val NT DrvMesh nodes["Principled BSDF"].inputs[2].default_value 0 0.58740741
+val NT DrvMesh nodes["Principled BSDF"].inputs[0].default_value 1 0.974814832
+val OB DrvEmpty scale 2 2.56222224
+val CA DrvCam lens 0 54.4962959
+val CA DrvCam dof.aperture_fstop 0 3.70000005
+val LA DrvLamp energy 0 900
+val LA DrvLamp color 0 0.512592554
+val OB DrvLamp location 0 5.44962978
+val OB DrvHair modifiers["ParticleSystem"].show_viewport 0 1
+val OB DrvHair modifiers["ParticleSystem"].show_render 0 1
+bone root 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1
+bone ctrl 0.243721381 -1.47954273 -0.165715784 0.0444444716 0.652177393 0.531569362 -0.474006504 0.324602365 0.846835554 0.0164359957 0.412742257 0.927067161 0 0 0 1
+bone props 1 0 0 1 0 1 0 0 0 0 1 0 0 0 0 1
+bone tgt 1 0 0 2 0 1 0 1 0 0 1 1 0 0 0 1
+bone eul_xyz 0.829140604 0.375737876 -0.413940728 0 0.314095557 0.299425244 0.900937676 1 0.462460667 -0.877020895 0.13024804 0 0 0 0 1
+bone eul_zxy 0.00143881189 -0.999998987 0 0.5 -0.799725533 -0.00115065579 -0.600364923 1 0.600364149 0.000863811874 -0.799726248 0 0 0 0 1
+bone eul_part 0.844210148 -0.0753912479 -0.530683935 1 0 0.990059078 -0.140652075 1 0.536012352 0.118739903 0.835817933 0 0 0 0 1
+bone hidden 1 0 0 1.5 0 1 0 1 0 0 1 0 0 0 0 1
+bone ik_a 0.97469908 -0.0596604645 -0.21541217 3 -0.12569499 0.650609195 -0.748937905 0 0.184831336 0.757065058 0.626649678 0 0 0 0 1
+bone ik_b 0.385920793 -0.910368681 -0.149309993 2.94004202 0.425969869 0.319407403 -0.846479833 0.653854191 0.818299949 0.26307255 0.511056185 0.760841012 0 0 0 1
+bone ct 1 0 0 -0.475577116 0 1 0 0 0 0 1 0.932843983 0 0 0 1
+bone ld 1 0 0 4.2370615 0 1 0 0.105175376 0 0 1 0.105175376 0 0 0 1
+bone st 0.168234274 -2.01693225 -0.0949291885 5 0.0949291885 0.67231077 -0.421378791 0 0.409773648 0.67231071 0.136591226 0 0 0 0 1
+bone bb 1 0 0 6 0 0 -1 0 0 1 0 0 0 0 0 1
+bone drv_out 0.641114712 -0.555471241 -0.162777558 7.78139019 1.12804759 0.305439442 0.161969393 -0.456765443 -0.0805012807 -0.143730924 0.973277628 1.03860831 0 0 0 1
+bone fm 1.35075569 0 2.07188869 8.2774601 0 1.92444444 0 0.489152849 -2.10367727 0 1.33034432 1.5 0 0 0 1
+bone wsrc_a 1 0 0 8 0 1 0 0 0 0 1 0 0 0 0 1
+bone wsrc_b 1 0 0 8 0 1 0 2 0 0 1 0 0 0 0 1
+bone warm 0.99999994 0 0 7.99999952 0 0.99999994 0 0.99999994 0 0 0.99999994 0 0 0 0 0.99999994
+obj DrvEmpty -0.328239858 -0.656522095 1.92127216 5.91555595 -1.90309632 -0.0570948087 -0.669190347 0.589999974 0.412767708 -0.785317361 -1.55752361 3.07109451 0 0 0 1
+obj DrvLamp 1 0 0 5.44962978 0 1 0 0 0 0 1 0 0 0 0 1
+frame 10
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 0 -1.88495564
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 1 -0.729727626
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 2 0.600000024
+val OB DrvRig pose.bones["eul_zxy"].rotation_euler 0 1.61170983
+val OB DrvRig pose.bones["eul_zxy"].rotation_euler 2 1.51780593
+val OB DrvRig pose.bones["eul_part"].rotation_euler 0 -0.19056797
+val OB DrvRig pose.bones["hidden"].hide 0 1
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].mute 0 0
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].influence 0 1
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].use_stretch 0 0
+val OB DrvRig pose.bones["ct"].constraints["CopyLoc"].head_tail 0 1
+val OB DrvRig pose.bones["ct"].constraints["CopyLoc"].use_y 0 0
+val OB DrvRig pose.bones["ld"].constraints["LimitDist"].distance 0 2.45978808
+val OB DrvRig pose.bones["st"].constraints["StretchTo"].rest_length 0 1.5
+val OB DrvRig pose.bones["st"].constraints["StretchTo"].bulge 0 2
+val OB DrvRig pose.bones["warm"].constraints["Armature"].targets[1].weight 0 1
+val AR DrvRig bones["bb"].bbone_easein 0 2
+val AR DrvRig bones["bb"].bbone_easeout 0 1.60000002
+val OB DrvRig pose.bones["bb"].bbone_curveinx 0 0.529928446
+val OB DrvRig pose.bones["drv_out"].location 0 0.693103313
+val OB DrvRig pose.bones["drv_out"].location 1 -1.03829229
+val OB DrvRig pose.bones["drv_out"].location 2 1.04829657
+val OB DrvRig pose.bones["drv_out"].scale 0 1.29999995
+val OB DrvRig pose.bones["drv_out"].scale 1 0.600000024
+val OB DrvRig pose.bones["drv_out"].rotation_euler 0 -0.420657873
+val OB DrvRig pose.bones["drv_out"].rotation_euler 1 0.283794135
+val OB DrvRig pose.bones["drv_out"].rotation_euler 2 0.544280529
+val OB DrvRig pose.bones["fm"].location 0 0.800000012
+val OB DrvRig pose.bones["fm"].location 1 0.472852618
+val OB DrvRig pose.bones["fm"].location 2 1.5
+val OB DrvRig pose.bones["fm"].scale 0 3
+val OB DrvRig pose.bones["fm"].scale 1 2
+val OB DrvRig pose.bones["fm"].scale 2 2.5
+val OB DrvRig pose.bones["fm"].rotation_euler 0 0
+val OB DrvRig pose.bones["fm"].rotation_euler 1 1
+val OB DrvEmpty location 0 5.99999952
+val OB DrvEmpty location 1 0.600000024
+val OB DrvEmpty location 2 3.11348987
+val OB DrvEmpty rotation_euler 0 1
+val OB DrvEmpty rotation_euler 1 3.42946982
+val OB DrvEmpty rotation_euler 2 1.45000005
+val OB DrvEmpty scale 0 2
+val OB DrvEmpty scale 1 1
+val OB DrvEmpty ["driven"] 0 20
+val OB DrvEmpty hide_render 0 1
+val KE DrvMesh key_blocks["KeyA"].value 0 1
+val KE DrvMesh key_blocks["KeyB"].slider_max 0 2
+val KE DrvMesh key_blocks["KeyB"].slider_min 0 -1
+val KE DrvMesh key_blocks["KeyB"].value 0 2
+val OB DrvMesh modifiers["Subdivision"].levels 0 1
+val OB DrvMesh modifiers["Subdivision"].show_render 0 0
+val NT DrvMesh nodes["Principled BSDF"].inputs[2].default_value 0 0.600000024
+val NT DrvMesh nodes["Principled BSDF"].inputs[0].default_value 1 1
+val OB DrvEmpty scale 2 2.5999999
+val CA DrvCam lens 0 55
+val CA DrvCam dof.aperture_fstop 0 3.79999995
+val LA DrvLamp energy 0 1000
+val LA DrvLamp color 0 0.49999994
+val OB DrvLamp location 0 5.5
+val OB DrvHair modifiers["ParticleSystem"].show_viewport 0 1
+val OB DrvHair modifiers["ParticleSystem"].show_render 0 1
+bone root 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1
+bone ctrl -0.0235294737 -1.44313729 -0.258823514 0.200000003 0.300190687 0.661289573 -0.525333762 0.249615118 1.1616075 -0.200127169 0.130517676 0.805854917 0 0 0 1
+bone props 1 0 0 1 0 1 0 0 0 0 1 0 0 0 0 1
+bone tgt 1 0 0 2 0 1 0 1 0 0 1 1 0 0 0 1
+bone eul_xyz 0.615168869 0.697777987 -0.366978407 0 0.143164635 0.358867466 0.922343791 1 0.775287747 -0.619935453 0.120866999 0 0 0 0 1
+bone eul_zxy 0.0529655963 -0.998596311 0 0.5 -0.631332219 -0.0334858932 -0.774789333 1 0.773701668 0.0410371721 -0.632219672 0 0 0 0 1
+bone eul_part 0.825335622 0.106952667 -0.55442065 1 0 0.981896818 0.189416617 1 0.564642489 -0.156332269 0.810394406 0 0 0 0 1
+bone hidden 1 0 0 1.5 0 1 0 1 0 0 1 0 0 0 0 1
+bone ik_a 0.971223652 -0.0869333148 -0.221737087 3 -0.111853838 0.655457258 -0.746903062 0 0.210270137 0.750211656 0.626872361 0 0 0 0 1
+bone ik_b 0.383020818 -0.908137977 -0.169056386 2.91263318 0.437765211 0.339606702 -0.832483351 0.658726394 0.813422859 0.244851276 0.527628303 0.753953397 0 0 0 1
+bone ct 1 0 0 -0.32033062 0 1 0 0 0 0 1 0.73369801 0 0 0 1
+bone ld 1 0 0 4.14097071 0 1 0 0.143611729 0 0 1 0.143611729 0 0 0 1
+bone st 0.167953953 -1.99999988 -0.0947710052 5 0.0947710052 0.666666687 -0.420676649 0 0.409090877 0.666666627 0.136363626 0 0 0 0 1
+bone bb 1 0 0 6 0 0 -1 0 0 1 0 0 0 0 0 1
+bone drv_out 1.06766403 -0.342287868 0.00720658619 7.69310331 0.646217763 0.433027118 0.481697977 -1.03829229 -0.364000022 -0.235215977 0.876307666 1.04829657 0 0 0 1
+bone fm 1.62090683 0 2.10367727 8.30000019 0 2 0 0.472852618 -2.52441287 0 1.35075569 1.5 0 0 0 1
+bone wsrc_a 1 0 0 8 0 1 0 0 0 0 1 0 0 0 0 1
+bone wsrc_b 1 0 0 8 0 1 0 2 0 0 1 0 0 0 0 1
+bone warm 1 0 0 8 0 1 0 1 0 0 1 0 0 0 0 1
+obj DrvEmpty -0.231087774 -0.565154195 2.12382007 5.99999952 -1.90372324 -0.172059432 -0.659575641 0.600000024 0.567834795 -0.8068434 -1.34697723 3.11348987 0 0 0 1
+obj DrvLamp 1 0 0 5.5 0 1 0 0 0 0 1 0 0 0 0 1
+frame 12
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 0 -1.88495564
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 1 -0.729727626
+val OB DrvRig pose.bones["eul_xyz"].rotation_euler 2 0.600000024
+val OB DrvRig pose.bones["eul_zxy"].rotation_euler 0 1.61170983
+val OB DrvRig pose.bones["eul_zxy"].rotation_euler 2 1.51780593
+val OB DrvRig pose.bones["eul_part"].rotation_euler 0 -0.756802499
+val OB DrvRig pose.bones["hidden"].hide 0 1
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].mute 0 0
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].influence 0 1
+val OB DrvRig pose.bones["ik_b"].constraints["IK"].use_stretch 0 0
+val OB DrvRig pose.bones["ct"].constraints["CopyLoc"].head_tail 0 1
+val OB DrvRig pose.bones["ct"].constraints["CopyLoc"].use_y 0 0
+val OB DrvRig pose.bones["ld"].constraints["LimitDist"].distance 0 2.45978808
+val OB DrvRig pose.bones["st"].constraints["StretchTo"].rest_length 0 1.5
+val OB DrvRig pose.bones["st"].constraints["StretchTo"].bulge 0 2
+val OB DrvRig pose.bones["warm"].constraints["Armature"].targets[1].weight 0 1
+val AR DrvRig bones["bb"].bbone_easein 0 2
+val AR DrvRig bones["bb"].bbone_easeout 0 1.60000002
+val OB DrvRig pose.bones["bb"].bbone_curveinx 0 0.529928446
+val OB DrvRig pose.bones["drv_out"].location 0 0.693103313
+val OB DrvRig pose.bones["drv_out"].location 1 -1.03829229
+val OB DrvRig pose.bones["drv_out"].location 2 1.04829657
+val OB DrvRig pose.bones["drv_out"].scale 0 1.29999995
+val OB DrvRig pose.bones["drv_out"].scale 1 0.600000024
+val OB DrvRig pose.bones["drv_out"].rotation_euler 0 -0.420657873
+val OB DrvRig pose.bones["drv_out"].rotation_euler 1 0.283794135
+val OB DrvRig pose.bones["drv_out"].rotation_euler 2 0.544280529
+val OB DrvRig pose.bones["fm"].location 0 0.800000012
+val OB DrvRig pose.bones["fm"].location 1 0.472852618
+val OB DrvRig pose.bones["fm"].location 2 1.5
+val OB DrvRig pose.bones["fm"].scale 0 3
+val OB DrvRig pose.bones["fm"].scale 1 2
+val OB DrvRig pose.bones["fm"].scale 2 2.5
+val OB DrvRig pose.bones["fm"].rotation_euler 0 0
+val OB DrvRig pose.bones["fm"].rotation_euler 1 1
+val OB DrvEmpty location 0 5.99999952
+val OB DrvEmpty location 1 0.620000005
+val OB DrvEmpty location 2 3.21349001
+val OB DrvEmpty rotation_euler 0 1.20000005
+val OB DrvEmpty rotation_euler 1 3.40946984
+val OB DrvEmpty rotation_euler 2 1.5
+val OB DrvEmpty scale 0 2
+val OB DrvEmpty scale 1 1
+val OB DrvEmpty ["driven"] 0 24
+val OB DrvEmpty hide_render 0 1
+val KE DrvMesh key_blocks["KeyA"].value 0 1
+val KE DrvMesh key_blocks["KeyB"].slider_max 0 2
+val KE DrvMesh key_blocks["KeyB"].slider_min 0 -1
+val KE DrvMesh key_blocks["KeyB"].value 0 2
+val OB DrvMesh modifiers["Subdivision"].levels 0 1
+val OB DrvMesh modifiers["Subdivision"].show_render 0 0
+val NT DrvMesh nodes["Principled BSDF"].inputs[2].default_value 0 0.600000024
+val NT DrvMesh nodes["Principled BSDF"].inputs[0].default_value 1 1
+val OB DrvEmpty scale 2 2.5999999
+val CA DrvCam lens 0 55
+val CA DrvCam dof.aperture_fstop 0 4
+val LA DrvLamp energy 0 1200
+val LA DrvLamp color 0 0.49999994
+val OB DrvLamp location 0 5.5
+val OB DrvHair modifiers["ParticleSystem"].show_viewport 0 1
+val OB DrvHair modifiers["ParticleSystem"].show_render 0 1
+bone root 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1
+bone ctrl -0.0235294737 -1.44313729 -0.258823514 0.200000003 0.300190687 0.661289573 -0.525333762 0.249615118 1.1616075 -0.200127169 0.130517676 0.805854917 0 0 0 1
+bone props 1 0 0 1 0 1 0 0 0 0 1 0 0 0 0 1
+bone tgt 1 0 0 2 0 1 0 1 0 0 1 1 0 0 0 1
+bone eul_xyz 0.615168869 0.697777987 -0.366978407 0 0.143164635 0.358867466 0.922343791 1 0.775287747 -0.619935453 0.120866999 0 0 0 0 1
+bone eul_zxy 0.0529655963 -0.998596311 0 0.5 -0.631332219 -0.0334858932 -0.774789333 1 0.773701668 0.0410371721 -0.632219672 0 0 0 0 1
+bone eul_part 0.825335622 0.38768369 -0.410514921 1 0 0.727035105 0.686600268 1 0.564642489 -0.566675663 0.600047946 0 0 0 0 1
+bone hidden 1 0 0 1.5 0 1 0 1 0 0 1 0 0 0 0 1
+bone ik_a 0.971223652 -0.0869333148 -0.221737087 3 -0.111853838 0.655457258 -0.746903062 0 0.210270137 0.750211656 0.626872361 0 0 0 0 1
+bone ik_b 0.383020818 -0.908137977 -0.169056386 2.91263318 0.437765211 0.339606702 -0.832483351 0.658726394 0.813422859 0.244851276 0.527628303 0.753953397 0 0 0 1
+bone ct 1 0 0 -0.32033062 0 1 0 0 0 0 1 0.73369801 0 0 0 1
+bone ld 1 0 0 4.14097071 0 1 0 0.143611729 0 0 1 0.143611729 0 0 0 1
+bone st 0.167953953 -1.99999988 -0.0947710052 5 0.0947710052 0.666666687 -0.420676649 0 0.409090877 0.666666627 0.136363626 0 0 0 0 1
+bone bb 1 0 0 6 0 0 -1 0 0 1 0 0 0 0 0 1
+bone drv_out 1.06766403 -0.342287868 0.00720658619 7.69310331 0.646217763 0.433027118 0.481697977 -1.03829229 -0.364000022 -0.235215977 0.876307666 1.04829657 0 0 0 1
+bone fm 1.62090683 0 2.10367727 8.30000019 0 2 0 0.472852618 -2.52441287 0 1.35075569 1.5 0 0 0 1
+bone wsrc_a 1 0 0 8 0 1 0 0 0 0 1 0 0 0 0 1
+bone wsrc_b 1 0 0 8 0 1 0 2 0 0 1 0 0 0 0 1
+bone warm 1 0 0 8 0 1 0 1 0 0 1 0 0 0 0 1
+obj DrvEmpty -0.136428714 -0.378900647 2.39959168 5.99999952 -1.9238385 -0.220446557 -0.420160502 0.620000005 0.529369891 -0.89879787 -0.908528864 3.21349001 0 0 0 1
+obj DrvLamp 1 0 0 5.5 0 1 0 0 0 0 1 0 0 0 0 1
+end

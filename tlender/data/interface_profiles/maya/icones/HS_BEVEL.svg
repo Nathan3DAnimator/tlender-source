@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: chanfrar (desenho próprio, tools/gen_maya_icons.py) -->
+  <polygon points="4,13 13,8 13,26 4,30" fill="#8db4d6" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="19,11 28,15 28,30 19,26" fill="#5b84ab" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="4,13 13,8 19,11 13,13.5" fill="#c4dbef" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="13,8 22,4 28,9 19,11" fill="#c4dbef" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="13,13.5 19,11 19,26 13,26" fill="#f5c842" stroke="#c99a1a" stroke-width="0.8" stroke-linejoin="round"/>
+</svg>

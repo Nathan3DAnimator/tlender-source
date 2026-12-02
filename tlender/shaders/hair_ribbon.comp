@@ -1,0 +1,67 @@
+#version 450
+// Hair ribbons for the Real-Time engine (hair_gpu.c: hair_rt_record): from the strands' points (hair.comp's output, 3
+// floats each), two corners per point (left, right; MeshVertex: position and normal, 6 floats) facing the camera, the
+// path tracer's ribbons (hair_render.c: the side across the strand and the view, the normals leaning toward the camera).
+// The engine makes the triangles from them (rt_dyn.comp) and refits the hair's bottom level. Level of detail: past
+// lod_dist a strand keeps a share (lod_dist / distance)^2 of the strands (the first ones: the children are in a random
+// order), wider by its inverse square root so the fur keeps its coverage; the others collapse at their root (never hit).
+layout(local_size_x = 64) in;
+
+layout(push_constant) uniform PC {
+    vec4 cam;      // xyz: camera position in the hair's space; w = 1: orthographic, xyz the direction toward the camera
+    uint count;    // strands
+    uint segs;     // segments per strand
+    uint out_base; // first float of the hair's corners in Out
+    uint pad;
+    float r_root, r_tip; // radius at the root and the tip (the hair's space)
+    float widen;   // width factor
+    float lod_dist; // full density within it (0: off)
+} pc;
+
+layout(std430, binding = 0) readonly buffer Pts { float pts[]; };
+layout(std430, binding = 1) writeonly buffer Out { float outv[]; };
+
+#define LEAN 0.5
+
+vec3 point(uint b, uint k) { return vec3(pts[b + 3u * k], pts[b + 3u * k + 1u], pts[b + 3u * k + 2u]); }
+
+void put(uint o, vec3 p, vec3 n) {
+    outv[o] = p.x, outv[o + 1u] = p.y, outv[o + 2u] = p.z;
+    outv[o + 3u] = n.x, outv[o + 4u] = n.y, outv[o + 5u] = n.z;
+}
+
+void main() {
+    uint s = gl_GlobalInvocationID.x + gl_GlobalInvocationID.y * 65535u * 64u;
+    if (s >= pc.count) return;
+    uint np = pc.segs + 1u;
+    uint b = s * np * 3u;
+    vec3 root = point(b, 0u);
+    float widen = pc.widen;
+    bool keep = true;
+    if (pc.lod_dist > 0.0 && pc.cam.w == 0.0) {
+        float d = length(pc.cam.xyz - root);
+        float f = clamp((pc.lod_dist * pc.lod_dist) / max(d * d, 1e-12), 0.01, 1.0);
+        if ((float(s) + 0.5) / float(pc.count) >= f) keep = false;
+        else widen *= min(inversesqrt(f), 4.0);
+    }
+    uint o = pc.out_base + s * np * 12u;
+    for (uint k = 0u; k < np; k++) {
+        if (!keep) {
+            put(o + k * 12u, root, vec3(0.0, 0.0, 1.0));
+            put(o + k * 12u + 6u, root, vec3(0.0, 0.0, 1.0));
+            continue;
+        }
+        vec3 p = point(b, k);
+        vec3 t = point(b, k + 1u < np ? k + 1u : k) - point(b, k > 0u ? k - 1u : k);
+        vec3 v = pc.cam.w > 0.0 ? pc.cam.xyz : pc.cam.xyz - p;
+        float vl = length(v);
+        v = vl > 0.0 ? v / vl : vec3(0.0, 0.0, 1.0);
+        vec3 sd = cross(t, v);
+        if (dot(sd, sd) < 1e-24) sd = cross(t, abs(t.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0));
+        float sl = length(sd);
+        sd = sl > 0.0 ? sd / sl : vec3(1.0, 0.0, 0.0);
+        float r = max(mix(pc.r_root, pc.r_tip, float(k) / float(pc.segs)), 1e-6) * widen;
+        put(o + k * 12u, p - sd * r, normalize(-sd + v * LEAN));
+        put(o + k * 12u + 6u, p + sd * r, normalize(sd + v * LEAN));
+    }
+}

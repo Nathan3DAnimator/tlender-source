@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: alças da curva (desenho próprio, tools/gen_maya_icons.py) -->
+  <path d="M3 24 C10 8 22 8 29 24" fill="none" stroke="#39b8c4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="6" y1="10" x2="26" y2="10" stroke="#f2f2f2" stroke-width="1.1" stroke-linecap="round"/>
+  <circle cx="16" cy="12" r="2.4" fill="#d65cc8" stroke="#1b2430" stroke-width="0.7"/>
+  <circle cx="6" cy="10" r="1.8" fill="#f5c842" stroke="#1b2430" stroke-width="0.6"/>
+  <circle cx="26" cy="10" r="1.8" fill="#f5c842" stroke="#1b2430" stroke-width="0.6"/>
+</svg>

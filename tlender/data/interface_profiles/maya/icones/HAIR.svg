@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: nHair (desenho próprio, tools/gen_maya_icons.py) -->
+  <path d="M8 28 C6 20 12 14 9 4" fill="none" stroke="#e0c070" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M16 28 C14 18 20 14 17 3" fill="none" stroke="#e0c070" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M24 28 C22 20 28 14 25 5" fill="none" stroke="#e0c070" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="4" y="26" width="24" height="3" fill="#9fa9b4" stroke="#1b2430" stroke-width="0.8"/>
+</svg>

@@ -1,0 +1,38 @@
+// Unreal Engine: Q/W/E/R, F focuses, G the game view, Alt+2/3/4/5 the view modes, Alt+G/H/J/K the views, F11 the
+// immersive view, Ctrl+Space the Content Drawer, Ctrl+D / Ctrl+W duplicate, H / Ctrl+H hide and show.
+{
+  "codigo": "unreal", "nome": "Unreal Engine", "versao": 1, "herda": "blender",
+  "sobre": "Q/W/E/R ferramentas, F focar, botão direito + W/A/S/D voa, Alt+2/3/4 modos de vista.",
+  "tema": { "preset": "UNREAL" },
+  "mouse": { "base": "voo" },
+  // Só o que muda sobre os atalhos do perfil base: [ação, atalho, segundo atalho]. "" tira o atalho.
+  "teclas": [
+    ["TOOL_SELECT", "Q"], ["TOOL_MOVE", "W"], ["TOOL_ROTATE", "E"], ["TOOL_SCALE", "R"], ["QUICK_FAVORITES", "Shift+Q"], ["MESH_PIE", "Alt+Q"],
+    ["GRAB", ""], ["ROTATE", ""], ["SCALE", ""], ["EXTRUDE", "Ctrl+E"], ["EDGE_MENU", "Ctrl+Shift+E"],
+    ["VIEW_SELECTED", "F", "KeypadDecimal"], ["MESH_FILL", "Alt+F"], ["CURVE_MAKE_SEGMENT", "Alt+F"], ["OVERLAYS_TOGGLE", "G", "Shift+Alt+Z"],
+    ["SELECT_ALL", "Ctrl+A"], ["APPLY_MENU", ""], ["DESELECT_ALL", "Ctrl+Shift+A"], ["SELECT_INVERT", "Ctrl+Shift+I"], ["DUPLICATE", "Ctrl+D", "Ctrl+W"],
+    ["EDIT_DUPLICATE", "Ctrl+D"], ["HIDE", "H"], ["UNHIDE", "Ctrl+H"], ["HIDE_UNSELECTED", "Shift+H"],
+    ["EDIT_REVEAL", "Ctrl+H"], ["POSE_UNHIDE", "Ctrl+H"], ["SHADING_WIREFRAME", "Alt+2"], ["SHADING_SOLID", "Alt+3"],
+    ["SHADING_RENDERED", "Alt+4"], ["SHADING_MATERIAL", "Alt+5"], ["VIEW_PERSP_ORTHO", "Alt+G", "Keypad5"],
+    ["VIEW_FRONT", "Alt+H", "Keypad1"], ["VIEW_TOP", "Alt+J", "Keypad7"], ["VIEW_RIGHT", "Alt+K", "Keypad3"], ["ANIM_PIE", "Shift+Alt+K"],
+    ["CLEAR_LOCATION", ""], ["POSE_CLEAR_LOCATION", ""], ["MESH_TRIS_TO_QUADS", ""], ["AREA_MAXIMIZE", "F11", "Ctrl+Shift+F11"],
+    ["RENDER_VIEW", "Ctrl+F11"], ["ASSET_DRAWER", "Ctrl+Space"], ["PLAY", "Space"], ["PARENT_CLEAR", "Shift+P"],
+    ["REDO", "Ctrl+Y", "Ctrl+Shift+Z"], ["INSERT_KEY", "S"], ["POSE_INSERT_KEY", "S"]
+  ],
+  // Unreal's Level Editor: the viewport over the Content Browser, the Outliner over the Details panel on the right.
+  // "areas" é o texto de layout do screen.h; sem "areas" a aba usa as áreas padrão do tipo.
+  "janela": { "layouts": [
+    { "tipo": "LAYOUT", "nome": "Level Editor", "areas": "C0.78(R0.7(VIEW_3D)(ASSET_BROWSER))(R0.42(OUTLINER)(PROPERTIES))" },
+    { "tipo": "HARDSURFACE", "nome": "Modeling" },
+    { "tipo": "SHADING", "nome": "Material Editor", "areas": "C0.78(R0.5(VIEW_3D)(C0.7(NODE_EDITOR)(ASSET_BROWSER)))(R0.42(OUTLINER)(PROPERTIES))" },
+    { "tipo": "ANIMATION", "nome": "Sequencer", "areas": "C0.78(R0.6(VIEW_3D)(R0.8(DOPESHEET_EDITOR)(TIMELINE)))(R0.42(OUTLINER)(PROPERTIES))" },
+    { "tipo": "ANIMGRAPH", "nome": "Animation Blueprint" },
+    { "tipo": "SCULPT", "nome": "Sculpt" },
+    { "tipo": "TEXTURING", "nome": "Texturing" },
+    { "tipo": "LIGHTING", "nome": "Lighting" },
+    { "tipo": "UV", "nome": "UV Editor" },
+    { "tipo": "RETOPO", "nome": "Retopology" },
+    { "tipo": "COMPOSITING", "nome": "Compositing" },
+    { "tipo": "VIDEO_EDITING", "nome": "Movie Render" }
+  ] }
+}

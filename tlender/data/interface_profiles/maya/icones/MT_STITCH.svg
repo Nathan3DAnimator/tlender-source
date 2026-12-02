@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: costurar bordas (desenho próprio, tools/gen_maya_icons.py) -->
+  <polygon points="2,6 12,6 12,26 2,26" fill="#8db4d6" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="20,6 30,6 30,26 20,26" fill="#5b84ab" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <line x1="12" y1="8" x2="20" y2="10" stroke="#f08a2c" stroke-width="1.6" stroke-linecap="round"/>
+  <line x1="12" y1="14" x2="20" y2="16" stroke="#f08a2c" stroke-width="1.6" stroke-linecap="round"/>
+  <line x1="12" y1="20" x2="20" y2="22" stroke="#f08a2c" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="12" cy="8" r="1.4" fill="#f5c842" stroke="#1b2430" stroke-width="0.6"/>
+  <circle cx="12" cy="14" r="1.4" fill="#f5c842" stroke="#1b2430" stroke-width="0.6"/>
+  <circle cx="12" cy="20" r="1.4" fill="#f5c842" stroke="#1b2430" stroke-width="0.6"/>
+</svg>

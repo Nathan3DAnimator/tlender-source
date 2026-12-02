@@ -1,0 +1,231 @@
+{
+ "blender": "5.3.0 Beta",
+ "scene": "Scene",
+ "camera": "Camera",
+ "active": "Cube",
+ "render": {
+  "engine": "BLENDER_EEVEE",
+  "res_x": 1920,
+  "res_y": 1080,
+  "percent": 100,
+  "fps": 24.0,
+  "frame_start": 1,
+  "frame_end": 250,
+  "frame_current": 1,
+  "samples": 64
+ },
+ "world": {
+  "color": [
+   0.050876,
+   0.050876,
+   0.050876
+  ],
+  "strength": 1.0
+ },
+ "objects": [
+  {
+   "name": "Cube",
+   "type": "MESH",
+   "parent": null,
+   "matrix": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": true,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "mesh": {
+    "name": "Cube",
+    "verts": 8,
+    "faces": 6,
+    "corners": 24,
+    "tris": 12,
+    "bmin": [
+     -1.0,
+     -1.0,
+     -1.0
+    ],
+    "bmax": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "smooth_faces": 0,
+    "uv_maps": [
+     "UVMap"
+    ],
+    "first_uv": [
+     0.625,
+     0.5
+    ]
+   },
+   "materials": [
+    "Material"
+   ]
+  },
+  {
+   "name": "Light",
+   "type": "LIGHT",
+   "parent": null,
+   "matrix": [
+    -0.2908646,
+    -0.7711008,
+    0.5663932,
+    4.0762453,
+    0.9551712,
+    -0.1998834,
+    0.2183912,
+    1.0054539,
+    -0.0551891,
+    0.6045247,
+    0.7946723,
+    5.903862,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "light": {
+    "type": "POINT",
+    "energy": 1000.0,
+    "color": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "radius": 0.1,
+    "spot_size": 0.0,
+    "spot_blend": 0.0,
+    "size": 0.0,
+    "size_y": 0.0,
+    "shape": "",
+    "angle": 0.0,
+    "exposure": 0.0
+   }
+  },
+  {
+   "name": "Camera",
+   "type": "CAMERA",
+   "parent": null,
+   "matrix": [
+    0.6859207,
+    -0.3240135,
+    0.6515582,
+    7.3588915,
+    0.7276763,
+    0.3054208,
+    -0.6141704,
+    -6.9257908,
+    0.0,
+    0.8953956,
+    0.4452714,
+    4.9583092,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "camera": {
+    "type": "PERSP",
+    "lens": 50.0,
+    "sensor_width": 36.0,
+    "sensor_height": 24.0,
+    "sensor_fit": "AUTO",
+    "clip_start": 0.1,
+    "clip_end": 100.0,
+    "ortho_scale": 7.314286,
+    "shift_x": 0.0,
+    "shift_y": 0.0,
+    "dof": false,
+    "focus_distance": 10.0,
+    "fstop": 2.8,
+    "focus_object": null,
+    "hfov": 0.6911112,
+    "vfov": 0.3995965
+   }
+  }
+ ],
+ "materials": [
+  {
+   "name": "Material",
+   "diffuse_color": [
+    0.8,
+    0.8,
+    0.8,
+    1.0
+   ],
+   "principled": {
+    "Base Color": [
+     0.8,
+     0.8,
+     0.8,
+     1.0
+    ],
+    "Metallic": 0.0,
+    "Roughness": 0.5,
+    "IOR": 1.5,
+    "Alpha": 1.0,
+    "Emission Color": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "Emission Strength": 0.0,
+    "Transmission Weight": 0.0,
+    "Coat Weight": 0.0,
+    "Sheen Weight": 0.0,
+    "Subsurface Weight": 0.0
+   },
+   "nodes": 2,
+   "links": 1
+  }
+ ]
+}

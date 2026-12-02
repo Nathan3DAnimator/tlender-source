@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: toro poligonal (desenho próprio, tools/gen_maya_icons.py) -->
+  <ellipse cx="16" cy="17" rx="13" ry="8" fill="#8db4d6" stroke="#1b2430" stroke-width="1"/>
+  <ellipse cx="16" cy="15.5" rx="6" ry="3" fill="#3a4350" stroke="#1b2430" stroke-width="1"/>
+  <ellipse cx="12" cy="13" rx="5" ry="2" fill="#c4dbef" opacity="0.8"/>
+  <ellipse cx="16" cy="17" rx="13" ry="8" fill="none" stroke="#1b2430" stroke-width="1"/>
+</svg>

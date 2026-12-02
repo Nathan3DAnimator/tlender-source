@@ -1,0 +1,147 @@
+#version 460
+// Real-time engine: temporal super resolution (rt_engine.c). The shading runs at the internal resolution with a
+// sub-pixel jitter (Halton 2, 3); every output pixel filters the jittered samples around it, reprojects its history
+// along the closest surface of the neighborhood, clips the history to the neighborhood's color box (YCoCg, variance
+// clipping) and blends: a still camera keeps more and more frames (supersampling), motion keeps a few. The idea of
+// Unreal's TSR and of Karis' TAA ("High Quality Temporal Supersampling"), written for this engine.
+#extension GL_GOOGLE_include_directive : require
+#include "rt_common.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = B_GBZ, r32f) uniform readonly image2D g_gbz;
+layout(set = 0, binding = B_GBZ_PREV, r32f) uniform readonly image2D g_gbz_prev;
+layout(set = 0, binding = B_COLOR, rgba16f) uniform readonly image2D g_color;
+layout(set = 0, binding = B_TSR, rgba16f) uniform writeonly image2D g_tsr;
+layout(set = 0, binding = B_TSR_PREV_TEX) uniform sampler2D g_prev;
+layout(set = 0, binding = B_MOTION, rgba32f) uniform readonly image2D g_motion; // UV now - UV then, depth then
+
+vec3 to_ycocg(vec3 c) { return vec3(0.25 * c.r + 0.5 * c.g + 0.25 * c.b, 0.5 * c.r - 0.5 * c.b, -0.25 * c.r + 0.5 * c.g - 0.25 * c.b); }
+vec3 from_ycocg(vec3 c) { return vec3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
+// Karis' tonemap weighting: bright samples don't dominate the averages (no fireflies left in the history)
+vec3 tm(vec3 c) { return c / (1.0 + max(c.r, max(c.g, c.b))); }
+vec3 itm(vec3 c) { return c / max(1.0 - max(c.r, max(c.g, c.b)), 1e-4); }
+
+// Catmull-Rom history sample with 9 bilinear taps reduced to 5 (the corners left out), as is common for TAA.
+vec3 sample_history(vec2 uv) {
+    vec2 size = vec2(textureSize(g_prev, 0));
+    vec2 pos = uv * size;
+    vec2 c = floor(pos - 0.5) + 0.5;
+    vec2 f = pos - c;
+    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    vec2 w3 = f * f * (-0.5 + 0.5 * f);
+    vec2 w12 = w1 + w2;
+    vec2 t0 = (c - 1.0) / size, t3 = (c + 2.0) / size, t12 = (c + w2 / w12) / size;
+    vec3 r = vec3(0.0);
+    float ws = 0.0;
+    r += textureLod(g_prev, vec2(t12.x, t0.y), 0.0).rgb * (w12.x * w0.y);
+    r += textureLod(g_prev, vec2(t0.x, t12.y), 0.0).rgb * (w0.x * w12.y);
+    r += textureLod(g_prev, vec2(t12.x, t12.y), 0.0).rgb * (w12.x * w12.y);
+    r += textureLod(g_prev, vec2(t3.x, t12.y), 0.0).rgb * (w3.x * w12.y);
+    r += textureLod(g_prev, vec2(t12.x, t3.y), 0.0).rgb * (w12.x * w3.y);
+    ws = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+    return max(r / ws, vec3(0.0));
+}
+
+void main() {
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 osz = F.res.zw;
+    if (q.x >= osz.x || q.y >= osz.y) return;
+    vec2 scale = vec2(F.res.xy) / vec2(osz);
+    vec2 pin = (vec2(q) + 0.5) * scale; // the output pixel's center in internal pixels
+    ivec2 c0 = ivec2(floor(pin - 0.5 + F.jitter.xy));
+    // the current frame: jittered samples around it (Blackman-Harris approximation), and their color box
+    vec3 sum = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0);
+    float wsum = 0.0, closest = 1e30;
+    ivec2 closest_p = clamp(ivec2(pin), ivec2(0), F.res.xy - 1);
+    float r = max(scale.x, 1.0);
+    int n = 0;
+    for (int y = -1; y <= 2; y++)
+        for (int x = -1; x <= 2; x++) {
+            ivec2 p = clamp(c0 + ivec2(x, y), ivec2(0), F.res.xy - 1);
+            vec2 s = vec2(p) + 0.5 - F.jitter.xy; // where that sample was taken
+            vec2 dd = (s - pin) / r;
+            float d2 = dot(dd, dd);
+            vec3 c = tm(imageLoad(g_color, p).rgb);
+            if (d2 < 2.25) { // the 3x3-ish neighborhood
+                vec3 y3 = to_ycocg(c);
+                m1 += y3;
+                m2 += y3 * y3;
+                n++;
+            }
+            float w = exp(-2.29 * d2);
+            sum += c * w;
+            wsum += w;
+            float z = imageLoad(g_gbz, p).x;
+            if (d2 < 2.25 && z < closest) {
+                closest = z;
+                closest_p = p;
+            }
+        }
+    vec3 cur = sum / max(wsum, 1e-6);
+    if (any(isnan(cur)) || any(isinf(cur))) cur = vec3(0.0); // one bad sample must not stay in the history for good
+    // A final render sampling the lens and the shutter (rt_vol.h): every frame is another sample of the same image, so
+    // the plain mean of the frames (no reprojection, no clipping, which would throw the blur away)
+    if ((F.frame.y & RTF_ACCUM) != 0) {
+        vec4 hp = (F.frame.y & (RTF_RESET | RTF_ACCUM_RESTART)) != 0 ? vec4(0.0) : textureLod(g_prev, (vec2(q) + 0.5) / vec2(osz), 0.0);
+        if (any(isnan(hp)) || !(hp.a >= 0.0)) hp = vec4(0.0);
+        float na = hp.a + 1.0;
+        imageStore(g_tsr, q, vec4(mix(hp.rgb, itm(cur), 1.0 / na), na));
+        return;
+    }
+    m1 /= float(max(n, 1));
+    vec3 sigma = sqrt(max(m2 / float(max(n, 1)) - m1 * m1, vec3(0.0)));
+
+    // history along the closest surface (or the sky's direction)
+    bool reset = (F.frame.y & RTF_RESET) != 0;
+    bool sky = closest > 1e29;
+    // the motion of that surface (rt_shade.comp: moving and deforming objects, the camera) moves this pixel back: a still
+    // one reads its own
+    vec4 mv = imageLoad(g_motion, closest_p);
+    vec2 motion = mv.xy;
+    vec2 uv = (vec2(q) + 0.5) / vec2(osz) - motion;
+    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) reset = true;
+    float speed = length(motion * vec2(osz)); // output pixels per frame
+    float hn = reset ? 0.0 : textureLod(g_prev, uv, 0.0).a;
+    if (!(hn >= 0.0 && hn < 1e6)) hn = 0.0; // an output another upscaler wrote (DLSS), or NaN
+    // disocclusion: the history there saw another surface
+    if (!reset && !sky) {
+        vec3 prev = vec3(0.0, 0.0, mv.z);
+        ivec2 pp = clamp(ivec2(((vec2(closest_p) + 0.5) / vec2(F.res.xy) - motion) * vec2(PREV_RES)), ivec2(0), PREV_RES - 1);
+        float zq = imageLoad(g_gbz_prev, pp).x;
+        float tol = 0.05 * prev.z + 0.01;
+        bool near_ok = abs(zq - prev.z) < tol;
+        for (int k = 0; k < 4 && !near_ok; k++) {
+            ivec2 o2 = clamp(pp + ivec2(k == 0 ? 1 : k == 1 ? -1 : 0, k == 2 ? 1 : k == 3 ? -1 : 0), ivec2(0), PREV_RES - 1);
+            near_ok = abs(imageLoad(g_gbz_prev, o2).x - prev.z) < tol;
+        }
+        if (!near_ok) hn = 0.0;
+    }
+    vec3 outc = cur;
+    float nout = 1.0;
+    if (hn > 0.0) {
+        vec3 hist = tm(sample_history(uv));
+        // a NaN in the history spreads through the Catmull-Rom taps to the whole image in a few frames (all black)
+        if (any(isnan(hist)) || any(isinf(hist))) hist = cur;
+        bool still = (F.frame.y & RTF_STATIC) != 0;
+        // the box tightens with the speed (a moving surface's old colors are clipped harder: no trails)
+        float gamma = still ? 2.5 : mix(1.25, 0.75, clamp(speed / 8.0, 0.0, 1.0));
+        vec3 hy = to_ycocg(hist);
+        vec3 lo = m1 - gamma * sigma, hi = m1 + gamma * sigma;
+        vec3 cen = 0.5 * (lo + hi), ext = max(0.5 * (hi - lo), vec3(1e-6));
+        vec3 dv = hy - cen;
+        vec3 a = abs(dv / ext);
+        float mx = max(a.x, max(a.y, a.z));
+        if (mx > 1.0) hy = cen + dv / mx; // clip toward the box center
+        hist = from_ycocg(hy);
+        nout = min(hn + 1.0, float(max(F.frame.z, 2)));
+        float alpha = max(1.0 / nout, F.p0.w);
+        // samples far from this pixel (upscaling) teach it less
+        alpha *= clamp(wsum * 0.5, 0.25, 1.0);
+        // and moving pixels keep less of the history (the resampling would smear it)
+        if (!still) alpha = max(alpha, F.p2.x * clamp(speed / 4.0, 0.0, 1.0));
+        outc = mix(hist, cur, alpha);
+    }
+    imageStore(g_tsr, q, vec4(itm(outc), nout));
+}

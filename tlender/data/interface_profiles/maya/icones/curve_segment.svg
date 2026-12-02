@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: ligar pontos da curva (desenho próprio, tools/gen_maya_icons.py) -->
+  <path d="M3 22 C7 10 11 10 13 16" fill="none" stroke="#39b8c4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M19 16 C21 22 25 22 29 10" fill="none" stroke="#39b8c4" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="13" y1="16" x2="19" y2="16" stroke="#f08a2c" stroke-width="1.8" stroke-linecap="round"/>
+  <rect x="11.4" y="14.4" width="3.2" height="3.2" fill="#d65cc8" stroke="#1b2430" stroke-width="0.6"/><rect x="17.4" y="14.4" width="3.2" height="3.2" fill="#d65cc8" stroke="#1b2430" stroke-width="0.6"/>
+</svg>

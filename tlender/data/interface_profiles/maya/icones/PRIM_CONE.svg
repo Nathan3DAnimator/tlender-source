@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: cone poligonal (desenho próprio, tools/gen_maya_icons.py) -->
+  <path d="M16 3 L5 24 C5 30 27 30 27 24 Z" fill="#8db4d6" stroke="#1b2430" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M16 3 L27 24 C27 27 23 28.8 18 29 Z" fill="#5b84ab"/>
+  <path d="M16 3 L5 24 C5 30 27 30 27 24 Z" fill="none" stroke="#1b2430" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

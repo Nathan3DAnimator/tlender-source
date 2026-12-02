@@ -1,0 +1,903 @@
+#version 450
+// The gas solver on the GPU (smoke_gpu.c): the steps of smoke_solver.c (the CPU reference) on 3D images, one dispatch
+// per pass, the pass chosen by the specialization constant MODE. The velocity is a MAC grid packed in one image of
+// (n + 1)^3 texels: texel (i, j, k) holds u on the face i - 1/2 of cell (i, j, k), v on j - 1/2 and w on k - 1/2. The
+// scalars (density, temperature, fuel, flame) are one rgba16f image at the cell centers. Advection reads through
+// samplers (hardware trilinear: velocity with the coordinates clamped like the CPU's, scalars with a transparent
+// border = the zero outside the box).
+#extension GL_GOOGLE_include_directive : require
+
+layout(constant_id = 0) const int MODE = 0;
+layout(local_size_x_id = 1, local_size_y_id = 2, local_size_z_id = 3) in;
+
+#ifdef VEL32
+#define VELFMT rgba32f
+#else
+#define VELFMT rgba16f
+#endif
+
+// set 0: the state, in four variants (which images are A, B and F)
+layout(set = 0, binding = 0, VELFMT) uniform image3D velA;
+layout(set = 0, binding = 1, VELFMT) uniform image3D velB;
+layout(set = 0, binding = 2, VELFMT) uniform image3D velF;
+layout(set = 0, binding = 3) uniform sampler3D velTex;   // A
+layout(set = 0, binding = 4) uniform sampler3D velFTex;  // F
+layout(set = 0, binding = 5, rgba16f) uniform image3D scalA;
+layout(set = 0, binding = 6, rgba16f) uniform image3D scalB;
+layout(set = 0, binding = 7, rgba16f) uniform image3D scalF;
+layout(set = 0, binding = 8) uniform sampler3D scalTex;  // A
+layout(set = 0, binding = 9) uniform sampler3D scalFTex; // F
+layout(set = 0, binding = 10, rgba16f) uniform image3D curlImg;
+layout(set = 0, binding = 11, r32f) uniform image3D auxImg;     // expansion source (1/s)
+layout(set = 0, binding = 12, rgba16f) uniform image3D solidVel;
+layout(std430, set = 0, binding = 13) readonly buffer Emitters { float g_em[]; };
+layout(std430, set = 0, binding = 14) readonly buffer World { float g_world[]; };
+layout(std430, set = 0, binding = 15) readonly buffer Sys { float g_sys[]; };
+layout(std430, set = 0, binding = 16) buffer Out { uint g_out[]; };
+layout(std430, set = 0, binding = 17) readonly buffer Params { float g_p[]; };
+layout(set = 0, binding = 18, r32f) uniform image3D q0;
+layout(set = 0, binding = 19, r32ui) uniform uimage3D flags0;
+layout(set = 0, binding = 20, VELFMT) uniform image3D oldVel;
+layout(set = 0, binding = 21, rgba16f) uniform image3D oldScal;
+layout(set = 0, binding = 22, r32f) uniform image3D oldQ;
+// S2: the colliders as signed distance grids made on the GPU (sdf_gpu.h; an empty set when there are none)
+layout(std430, set = 0, binding = 23) readonly buffer SdfSet { float g_sdf[]; };
+#define SDF_F(i) g_sdf[i]
+#include "sdf_sample.glsl"
+// set 1: a multigrid level and the next coarser one
+layout(set = 1, binding = 0, r32f) uniform image3D qL;
+layout(set = 1, binding = 1, r32f) uniform image3D bL;
+layout(set = 1, binding = 2, r32ui) uniform uimage3D fL;
+layout(set = 1, binding = 3, r32f) uniform image3D qC;
+layout(set = 1, binding = 4, r32f) uniform image3D bC;
+layout(set = 1, binding = 5, r32ui) uniform uimage3D fC;
+
+layout(push_constant) uniform PC {
+    ivec4 n;      // the box (cells); w: the step's params offset in g_p
+    ivec4 ln;     // the level's size; w: parity (smooth) or sweeps (coarse)
+    ivec4 cn;     // the coarse level's size; w: write B (1) or F (0) in the first advection pass
+    ivec4 shift;  // resize: new box_lo - old box_lo; w: the old box's x size
+    ivec4 oldn;   // resize: the old box; w: walls (SmokeWall bits)
+} pc;
+
+#define M_ADV_SCAL1 0
+#define M_ADV_SCAL2 1
+#define M_ADV_VEL1 2
+#define M_ADV_VEL2 3
+#define M_SOURCES 4
+#define M_EMIT_VEL 5
+#define M_CURL 6
+#define M_CELL_FORCE 7
+#define M_FACE_FORCE 8
+#define M_RHS 9
+#define M_SMOOTH 10
+#define M_RESTRICT 11
+#define M_PROLONG 12
+#define M_COARSE 13
+#define M_GRADIENT 14
+#define M_FLAGS_DOWN 15
+#define M_PACK 16
+#define M_COPY 17
+#define M_DIVERGENCE 18
+#define M_CLEAR 19
+#define M_TARGET 20     // S29: the shape target's transport of the scalars (after their advection)
+
+// Params (smoke_gpu.c's SG_P_*), floats from the step's offset
+#define P_H 0
+#define P_DT 1
+#define P_TIME 2
+#define P_LO 3          // domain-frame corner of the virtual grid (3)
+#define P_BOX_LO 6      // the box's first virtual cell (3, as floats)
+#define P_GRAV 9        // (3)
+#define P_WIND 12       // (3)
+#define P_TO_WORLD 15   // 12: rows of a 3x4 (virtual index -> world)
+#define P_W2D 27        // 9: world dir -> domain (rows)
+#define P_D2W 36        // 9: domain dir -> world (rows)
+#define P_BUOY_HEAT 45
+#define P_BUOY_DENS 46
+#define P_GRAV_SCALE 47
+#define P_IGNITION 48
+#define P_BURN 49       // the fraction burnt this step: 1 - exp(-rate dt)
+#define P_HEAT 50
+#define P_FLAME_GAIN 51
+#define P_SMOKE_GAIN 52
+#define P_EXPANSION 53
+#define P_E_SMOKE 54    // decay factors of the step
+#define P_E_TEMP 55
+#define P_E_FLAME 56
+#define P_E_FUEL 57
+#define P_VORT 58
+#define P_NOISE 59
+#define P_NOISE_SCALE 60
+#define P_NOISE_SPEED 61
+#define P_NOISE_OCT 62
+#define P_NOISE_MASK 63
+#define P_DAMP 64       // exp(-damping dt)
+#define P_MACCORMACK 65
+#define P_FIELDS 66     // the world has force fields
+#define P_THRESHOLD 67  // occupancy threshold
+#define P_SDF 68        // an SDF set is bound (colliders and / or a shape target)
+#define P_TGT 69        // S29: the shape target's gathering speed (m/s toward the shape, already times its weight; 0: none)
+#define P_TGT_STICK 70  // S29: 0..1 of the velocity taken away per step inside the shape and at its surface
+#define P_DIST 71       // S9: disturbance (m/s^2), its block size (m), how much it is kept to the front (0..1)
+#define P_DIST_SCALE 72
+#define P_DIST_FRONT 73
+#define P_SHRED 74      // S9: shredding (m/s^2 along the heat gradient)
+#define P_COUNT 75
+
+float P(int i) { return g_p[pc.n.w + i]; }
+vec3 P3(int i) { return vec3(P(i), P(i + 1), P(i + 2)); }
+
+// The particle kernel's noise and force fields (the world buffer is physics.h's, the system buffer only the weights)
+#define KERNEL_GLSL
+float pks(int pk, int i);
+float pkw(int pk, int i);
+#include "kernel/particle_kernel.h"
+float pks(int pk, int i) { return g_sys[i]; }
+float pkw(int pk, int i) { return g_world[i]; }
+
+ivec3 N() { return pc.n.xyz; }
+bool in_cells(ivec3 c) { return all(greaterThanEqual(c, ivec3(0))) && all(lessThan(c, N())); }
+
+// --- Sampling (positions in cells of the box) ---------------------------------------------------------------------------
+
+float sample_face(sampler3D t, int c, vec3 x) {
+    vec3 lim = vec3(N()) - 0.5;
+    lim[c] += 1.0;
+    vec3 p = x;
+    p[c] += 0.5;
+    p = clamp(p, vec3(0.5), lim);
+    return textureLod(t, p / vec3(N() + 1), 0.0)[c];
+}
+
+vec3 sample_vel(sampler3D t, vec3 x) { return vec3(sample_face(t, 0, x), sample_face(t, 1, x), sample_face(t, 2, x)); }
+
+vec4 sample_scal(sampler3D t, vec3 x) { return textureLod(t, x / vec3(N()), 0.0); } // border: transparent black
+
+vec3 trace(vec3 p, float dt_h, float s) {
+    vec3 v1 = sample_vel(velTex, p);
+    vec3 m = p + s * 0.5 * dt_h * v1;
+    vec3 v2 = sample_vel(velTex, m);
+    return p + s * dt_h * v2;
+}
+
+uint solid_at(ivec3 c) { return in_cells(c) ? imageLoad(flags0, c).x : 0u; }
+
+// --- Passes ---------------------------------------------------------------------------------------------------------------
+
+// S29: the shape target (a pass of its own after the scalars' advection). An incompressible flow cannot gather the
+// smoke into a shape (a pull toward it only becomes pressure), so the smoke itself (not the velocity) is carried to
+// the shape, keeping its amount: each cell outside
+// the shape sends part of what it has to its neighbors down the distance's gradient (a donor-cell flux, at most 0.9
+// of a cell per step and one cell past the surface), and inside the shape the smoke spreads among the inside cells
+// (a diffusion), so the shape fills evenly.
+vec3 gather_disp(ivec3 c, out float td) {
+    td = 1e30;
+    vec3 vidx = vec3(c) + P3(P_BOX_LO) + 0.5;
+    vec3 pw = vec3(dot(P3(P_TO_WORLD), vidx) + P(P_TO_WORLD + 3), dot(P3(P_TO_WORLD + 4), vidx) + P(P_TO_WORLD + 7),
+                   dot(P3(P_TO_WORLD + 8), vidx) + P(P_TO_WORLD + 11));
+    float tfr;
+    vec3 tv, tn;
+    if (!sdf_sample_kind(SDF_KIND_TARGET, pw, td, tv, tn, tfr)) {
+        td = 1e30;
+        return vec3(0.0);
+    }
+    if (td < 0.0) return vec3(0.0); // inside: only the spread
+    float way = min(P(P_TGT) * P(P_DT), td + P(P_H)) / P(P_H); // cells this step: up to a cell past the surface
+    vec3 nd = vec3(dot(P3(P_W2D), tn), dot(P3(P_W2D + 3), tn), dot(P3(P_W2D + 6), tn));
+    vec3 d = -nd * way;
+    float l1 = abs(d.x) + abs(d.y) + abs(d.z);
+    return l1 > 0.9 ? d * (0.9 / l1) : d;
+}
+
+// The pass (M_TARGET, after the advection): every weight is a part of what a cell has (at most 0.9 leaves a cell), so
+// nothing goes below zero and nothing is made.
+void target_pass(ivec3 c) {
+    if (!in_cells(c)) return;
+    vec4 a0 = imageLoad(scalA, c);
+    if (imageLoad(flags0, c).x != 0u) {
+        imageStore(scalB, c, a0);
+        return;
+    }
+    float td0;
+    vec3 d0 = gather_disp(c, td0);
+    if (td0 > 1e29) { // no target here
+        imageStore(scalB, c, a0);
+        return;
+    }
+    vec4 delta = -a0 * (abs(d0.x) + abs(d0.y) + abs(d0.z)), spread = vec4(0.0);
+    for (int k = 0; k < 6; k++) {
+        int ax = k >> 1;
+        float sgn = (k & 1) != 0 ? 1.0 : -1.0;
+        ivec3 n = c;
+        n[ax] += (k & 1) != 0 ? 1 : -1;
+        if (!in_cells(n) || imageLoad(flags0, n).x != 0u) continue;
+        float tdn;
+        vec3 dn = gather_disp(n, tdn);
+        vec4 an = imageLoad(scalA, n);
+        delta += an * max(-sgn * dn[ax], 0.0); // what the neighbor sends this way
+        if (td0 < 0.0 && tdn < 0.0) spread += an - a0;
+    }
+    // inside: the spread also reaches the inside cells 2, 4, 8 and 16 cells away along the axes (each pair trades the
+    // same amount, so nothing is made or lost): a long or branched shape fills in seconds, not minutes
+    if (td0 < 0.0)
+        for (int k = 0; k < 24; k++) {
+            ivec3 n = c;
+            n[(k >> 1) % 3] += ((k & 1) != 0 ? 1 : -1) * (2 << (k / 6));
+            if (!in_cells(n) || imageLoad(flags0, n).x != 0u) continue;
+            float tdn;
+            gather_disp(n, tdn);
+            if (tdn < 0.0) spread += imageLoad(scalA, n) - a0;
+        }
+    imageStore(scalB, c, max(a0 + delta + spread * (0.9 / 30.0), vec4(0.0)));
+}
+
+void adv_scal(ivec3 c) {
+    if (!in_cells(c)) return;
+    if (imageLoad(flags0, c).x != 0u) {
+        if (MODE == M_ADV_SCAL2 || pc.cn.w != 0) imageStore(scalB, c, vec4(0.0));
+        else imageStore(scalF, c, vec4(0.0));
+        return;
+    }
+    float dt_h = P(P_DT) / P(P_H);
+    vec3 p = vec3(c) + 0.5;
+    vec3 b = trace(p, dt_h, -1.0);
+    if (MODE == M_ADV_SCAL1) {
+        vec4 v = max(sample_scal(scalTex, b), vec4(0.0));
+        if (pc.cn.w != 0) imageStore(scalB, c, v);
+        else imageStore(scalF, c, v);
+        return;
+    }
+    vec3 f = trace(p, dt_h, 1.0);
+    vec4 fwd = imageLoad(scalF, c);
+    vec4 back = sample_scal(scalFTex, f);
+    vec4 v = fwd + 0.5 * (imageLoad(scalA, c) - back);
+    // clamp to the 8 cells around the departure point
+    vec3 q = b - 0.5;
+    ivec3 i0 = ivec3(floor(q));
+    vec4 lo = vec4(1e30), hi = vec4(-1e30);
+    for (int k = 0; k < 8; k++) {
+        ivec3 cc = i0 + ivec3(k & 1, (k >> 1) & 1, (k >> 2) & 1);
+        vec4 s = in_cells(cc) ? imageLoad(scalA, cc) : vec4(0.0);
+        lo = min(lo, s);
+        hi = max(hi, s);
+    }
+    bvec4 bad = bvec4(lessThan(v, lo).x || greaterThan(v, hi).x, lessThan(v, lo).y || greaterThan(v, hi).y,
+                      lessThan(v, lo).z || greaterThan(v, hi).z, lessThan(v, lo).w || greaterThan(v, hi).w);
+    v = mix(v, fwd, vec4(bad));
+    imageStore(scalB, c, max(v, vec4(0.0)));
+}
+
+void adv_vel(ivec3 f) {
+    if (any(greaterThan(f, N()))) return;
+    float dt_h = P(P_DT) / P(P_H);
+    vec4 res = vec4(0.0);
+    vec4 fwd4 = MODE == M_ADV_VEL2 ? imageLoad(velF, f) : vec4(0.0);
+    vec4 orig4 = MODE == M_ADV_VEL2 ? imageLoad(velA, f) : vec4(0.0);
+    for (int c = 0; c < 3; c++) {
+        vec3 p = vec3(f) + 0.5;
+        p[c] -= 0.5;
+        vec3 b = trace(p, dt_h, -1.0);
+        if (MODE == M_ADV_VEL1) {
+            res[c] = sample_face(velTex, c, b);
+            continue;
+        }
+        float fw = fwd4[c];
+        vec3 q = trace(p, dt_h, 1.0);
+        float back = sample_face(velFTex, c, q);
+        float v = fw + 0.5 * (orig4[c] - back);
+        vec3 pp = b - 0.5;
+        pp[c] += 0.5;
+        ivec3 lim = N() - 1;
+        lim[c] = N()[c];
+        ivec3 bb = clamp(ivec3(floor(clamp(pp, vec3(0.0), vec3(lim)))), ivec3(0), lim);
+        float lo = 1e30, hi = -1e30;
+        for (int k = 0; k < 8; k++) {
+            ivec3 cc = min(bb + ivec3(k & 1, (k >> 1) & 1, (k >> 2) & 1), lim);
+            float s = imageLoad(velA, cc)[c];
+            lo = min(lo, s);
+            hi = max(hi, s);
+        }
+        res[c] = (v < lo || v > hi) ? fw : v;
+    }
+    if (MODE == M_ADV_VEL1) {
+        if (pc.cn.w != 0) imageStore(velB, f, res);
+        else imageStore(velF, f, res);
+    } else {
+        imageStore(velB, f, res);
+    }
+}
+
+// Emitters: header g_em[0] = count, then 32 floats each (smoke_gpu.c's EM_*), then the weights (and normals)
+#define EM_STRIDE 36
+#define EM_LO 0
+#define EM_DIM 3
+#define EM_DATA 6
+#define EM_NORMALS 7
+#define EM_COLLIDER 8
+#define EM_MODE 9
+#define EM_DENSITY 10 // 10..13: density, temperature, fuel, flame
+#define EM_EXPANSION 14
+#define EM_INFLUENCE 15
+#define EM_NOISE 16
+#define EM_NOISE_SCALE 17
+#define EM_SEED 18
+#define EM_VEL 19     // initial velocity (3)
+#define EM_VEL_NORMAL 22
+#define EM_VEL_FACTOR 23
+#define EM_LIN 24     // (3)
+#define EM_ANG 27     // (3)
+#define EM_CENTER 30  // (3)
+
+int emi(int e, int i) { return floatBitsToInt(g_em[1 + e * EM_STRIDE + i]); }
+float emf(int e, int i) { return g_em[1 + e * EM_STRIDE + i]; }
+vec3 emv(int e, int i) { return vec3(emf(e, i), emf(e, i + 1), emf(e, i + 2)); }
+
+// weight of emitter e at virtual cell v (and its index into the data, -1 outside)
+float em_weight(int e, ivec3 v, out int idx) {
+    ivec3 lo = ivec3(emi(e, EM_LO), emi(e, EM_LO + 1), emi(e, EM_LO + 2));
+    ivec3 dim = ivec3(emi(e, EM_DIM), emi(e, EM_DIM + 1), emi(e, EM_DIM + 2));
+    ivec3 l = v - lo;
+    idx = -1;
+    if (any(lessThan(l, ivec3(0))) || any(greaterThanEqual(l, dim))) return 0.0;
+    idx = l.x + dim.x * (l.y + dim.y * l.z);
+    return g_em[emi(e, EM_DATA) + idx];
+}
+
+vec3 cell_pos(ivec3 v) { return P3(P_LO) + (vec3(v) + 0.5) * P(P_H); } // domain frame
+
+float vhash(ivec3 p, uint seed) {
+    uint h = uint(p.x) * 73856093u ^ uint(p.y) * 19349663u ^ uint(p.z) * 83492791u ^ seed * 2654435761u;
+    h ^= h >> 13;
+    h *= 0x5bd1e995u;
+    h ^= h >> 15;
+    return float(h & 0xffffffu) / 16777215.0;
+}
+
+float value_noise(vec3 x, uint seed) {
+    vec3 fl = floor(x);
+    ivec3 i = ivec3(fl);
+    vec3 t = x - fl;
+    t = t * t * (3.0 - 2.0 * t);
+    float r = 0.0;
+    for (int n = 0; n < 8; n++) {
+        ivec3 o = ivec3(n & 1, (n >> 1) & 1, (n >> 2) & 1);
+        float w = ((n & 1) != 0 ? t.x : 1.0 - t.x) * ((n & 2) != 0 ? t.y : 1.0 - t.y) * ((n & 4) != 0 ? t.z : 1.0 - t.z);
+        r += w * vhash(i + o, seed);
+    }
+    return r;
+}
+
+void sources(ivec3 c) {
+    if (!in_cells(c)) return;
+    vec4 s = imageLoad(scalA, c);
+    ivec3 v = c + ivec3(P3(P_BOX_LO));
+    float dt = P(P_DT), src = 0.0;
+    uint solid = 0u;
+    vec3 svel = vec3(0.0);
+    int ne = floatBitsToInt(g_em[0]);
+    for (int e = 0; e < ne; e++) {
+        int idx;
+        float w = em_weight(e, v, idx);
+        if (w <= 0.0) continue;
+        if ((emi(e, EM_COLLIDER) & 1) != 0) {
+            if (w >= 0.5) {
+                solid = 1u;
+                vec3 ctr = emv(e, EM_CENTER);
+                svel = emv(e, EM_LIN) + cross(emv(e, EM_ANG), cell_pos(v) - ctr);
+            }
+            continue;
+        }
+        if (emf(e, EM_NOISE) > 0.0) {
+            vec3 p = cell_pos(v) / max(emf(e, EM_NOISE_SCALE), 1e-3);
+            float t = P(P_TIME);
+            float nz = value_noise(p + vec3(t * 0.7, -t * 0.3, t * 1.1), uint(emf(e, EM_SEED)));
+            w *= max(0.0, 1.0 + emf(e, EM_NOISE) * (2.0 * nz - 1.0));
+        }
+        int mode = emi(e, EM_MODE);
+        for (int ch = 0; ch < 4; ch++) {
+            float a = emf(e, EM_DENSITY + ch);
+            if (a == 0.0) continue;
+            if (mode == 0) s[ch] += a * w * dt;
+            else if (mode == 1) s[ch] = max(s[ch], a * w);
+            else s[ch] += (a - s[ch]) * min(w, 1.0);
+        }
+        src += emf(e, EM_EXPANSION) * w;
+    }
+    if (P(P_SDF) != 0.0) { // the GPU colliders: solid where the cell's center is inside, moving with the surface
+        vec3 vidx = vec3(v) + 0.5;
+        vec3 pw = vec3(dot(P3(P_TO_WORLD), vidx) + P(P_TO_WORLD + 3), dot(P3(P_TO_WORLD + 4), vidx) + P(P_TO_WORLD + 7),
+                       dot(P3(P_TO_WORLD + 8), vidx) + P(P_TO_WORLD + 11));
+        float sd, sfr;
+        vec3 sv, sn;
+        if (sdf_sample(pw, sd, sv, sn, sfr) && sd < 0.0) {
+            solid = 1u;
+            svel = vec3(dot(P3(P_W2D), sv), dot(P3(P_W2D + 3), sv), dot(P3(P_W2D + 6), sv));
+        }
+    }
+    imageStore(flags0, c, uvec4(solid));
+    imageStore(solidVel, c, vec4(svel, 0.0));
+    if (solid != 0u) {
+        imageStore(scalA, c, vec4(0.0));
+        imageStore(auxImg, c, vec4(0.0));
+        return;
+    }
+    if (s.z > 0.0 && s.y >= P(P_IGNITION)) {
+        float burnt = s.z * P(P_BURN);
+        s.z -= burnt;
+        s.y += P(P_HEAT) * burnt;
+        s.w = min(1.0, s.w + P(P_FLAME_GAIN) * burnt);
+        s.x += P(P_SMOKE_GAIN) * burnt;
+        if (dt > 0.0) src += P(P_EXPANSION) * burnt / dt;
+    }
+    s *= vec4(P(P_E_SMOKE), P(P_E_TEMP), P(P_E_FUEL), P(P_E_FLAME));
+    s = max(s, vec4(0.0));
+    if (any(isnan(s))) s = vec4(0.0);
+    imageStore(scalA, c, s);
+    imageStore(auxImg, c, vec4(src));
+}
+
+// Emitted velocity on a face: the strongest emitter weight of its two cells moves it toward that emitter's velocity.
+void emit_vel(ivec3 f) {
+    if (any(greaterThan(f, N()))) return;
+    vec4 u = imageLoad(velA, f);
+    int ne = floatBitsToInt(g_em[0]);
+    bool changed = false;
+    for (int c = 0; c < 3; c++) {
+        bool skip = false;
+        for (int e2 = 0; e2 < 3; e2++)
+            if (e2 != c && f[e2] >= N()[e2]) skip = true;
+        if (skip) continue;
+        ivec3 a = f;
+        a[c] -= 1;
+        for (int e = 0; e < ne; e++) {
+            int ef = emi(e, EM_COLLIDER); // bit 0 collider, bit 1 moves the gas
+            if ((ef & 1) != 0 || (ef & 2) == 0 || emf(e, EM_INFLUENCE) <= 0.0) continue;
+            ivec3 cells[2] = ivec3[2](a, f);
+            for (int side = 0; side < 2; side++) {
+                ivec3 cc = cells[side];
+                if (!in_cells(cc)) continue;
+                ivec3 v = cc + ivec3(P3(P_BOX_LO));
+                int idx;
+                float w = em_weight(e, v, idx) * emf(e, EM_INFLUENCE);
+                if (w <= 0.0) continue;
+                vec3 ctr = emv(e, EM_CENTER);
+                vec3 vt = emv(e, EM_VEL) + (emv(e, EM_LIN) + cross(emv(e, EM_ANG), cell_pos(v) - ctr)) * emf(e, EM_VEL_FACTOR);
+                int nrm = emi(e, EM_NORMALS);
+                if (nrm >= 0 && emf(e, EM_VEL_NORMAL) != 0.0)
+                    vt += vec3(g_em[nrm + idx * 3], g_em[nrm + idx * 3 + 1], g_em[nrm + idx * 3 + 2]) * emf(e, EM_VEL_NORMAL);
+                u[c] += (vt[c] - u[c]) * min(w, 1.0);
+                changed = true;
+            }
+        }
+    }
+    if (changed) imageStore(velA, f, u);
+}
+
+vec3 cell_vel(ivec3 c) {
+    c = clamp(c, ivec3(0), N() - 1);
+    vec3 a = imageLoad(velA, c).xyz;
+    return 0.5 * vec3(a.x + imageLoad(velA, c + ivec3(1, 0, 0)).x, a.y + imageLoad(velA, c + ivec3(0, 1, 0)).y,
+                      a.z + imageLoad(velA, c + ivec3(0, 0, 1)).z);
+}
+
+void curl(ivec3 c) {
+    if (!in_cells(c)) return;
+    float inv2h = 0.5 / P(P_H);
+    vec3 xp = cell_vel(c + ivec3(1, 0, 0)), xm = cell_vel(c - ivec3(1, 0, 0));
+    vec3 yp = cell_vel(c + ivec3(0, 1, 0)), ym = cell_vel(c - ivec3(0, 1, 0));
+    vec3 zp = cell_vel(c + ivec3(0, 0, 1)), zm = cell_vel(c - ivec3(0, 0, 1));
+    vec3 w = vec3(yp.z - ym.z - (zp.y - zm.y), zp.x - zm.x - (xp.z - xm.z), xp.y - xm.y - (yp.x - ym.x)) * inv2h;
+    imageStore(curlImg, c, vec4(w, length(w)));
+}
+
+float content(vec4 s) { return s.x + abs(s.y) + s.w + s.z; }
+
+vec3 mul3(int off, vec3 v) { return vec3(dot(P3(off), v), dot(P3(off + 3), v), dot(P3(off + 6), v)); }
+
+void cell_force(ivec3 c) {
+    if (!in_cells(c)) return;
+    vec3 f = vec3(0.0);
+    if (imageLoad(flags0, c).x != 0u) {
+        imageStore(scalF, c, vec4(0.0));
+        return;
+    }
+    vec4 s = imageLoad(scalA, c);
+    float mask = clamp(content(s) * 4.0, 0.0, 1.0);
+    float m = 1.0 - P(P_NOISE_MASK) * (1.0 - mask);
+    float h = P(P_H);
+    if (P(P_VORT) > 0.0) {
+        ivec3 nm1 = N() - 1;
+        float gx = imageLoad(curlImg, min(c + ivec3(1, 0, 0), nm1)).w - imageLoad(curlImg, max(c - ivec3(1, 0, 0), ivec3(0))).w;
+        float gy = imageLoad(curlImg, min(c + ivec3(0, 1, 0), nm1)).w - imageLoad(curlImg, max(c - ivec3(0, 1, 0), ivec3(0))).w;
+        float gz = imageLoad(curlImg, min(c + ivec3(0, 0, 1), nm1)).w - imageLoad(curlImg, max(c - ivec3(0, 0, 1), ivec3(0))).w;
+        vec3 g = vec3(gx, gy, gz);
+        float gl = length(g);
+        if (gl > 1e-8) {
+            g /= gl;
+            vec3 w = imageLoad(curlImg, c).xyz;
+            f += P(P_VORT) * h * m * cross(g, w);
+        }
+    }
+    vec3 vidx = vec3(c) + P3(P_BOX_LO) + 0.5;
+    vec3 pw = vec3(dot(P3(P_TO_WORLD), vidx) + P(P_TO_WORLD + 3), dot(P3(P_TO_WORLD + 4), vidx) + P(P_TO_WORLD + 7),
+                   dot(P3(P_TO_WORLD + 8), vidx) + P(P_TO_WORLD + 11));
+    if (P(P_NOISE) > 0.0 && m > 0.0) {
+        float t = P(P_TIME) * P(P_NOISE_SPEED);
+        vec3 q = pw + vec3(0.31 * t, -0.17 * t, -0.9 * t);
+        vec3 nz = pk_curl_noise(q, 1.0 / max(P(P_NOISE_SCALE), 1e-4), max(int(P(P_NOISE_OCT)), 1), 1234567u);
+        f += P(P_NOISE) * m * mul3(P_W2D, nz);
+    }
+    if (P(P_DIST) > 0.0 || P(P_SHRED) > 0.0) { // S9: shaping (as smoke_solver.c)
+        ivec3 nm1 = N() - 1;
+        vec4 sxp = imageLoad(scalA, min(c + ivec3(1, 0, 0), nm1)), sxm = imageLoad(scalA, max(c - ivec3(1, 0, 0), ivec3(0)));
+        vec4 syp = imageLoad(scalA, min(c + ivec3(0, 1, 0), nm1)), sym = imageLoad(scalA, max(c - ivec3(0, 1, 0), ivec3(0)));
+        vec4 szp = imageLoad(scalA, min(c + ivec3(0, 0, 1), nm1)), szm = imageLoad(scalA, max(c - ivec3(0, 0, 1), ivec3(0)));
+        if (P(P_DIST) > 0.0) {
+            vec3 e = 0.5 * vec3(content(sxp) - content(sxm), content(syp) - content(sym), content(szp) - content(szm));
+            float el = length(e);
+            float front = 0.0;
+            if (el > 1e-6) {
+                vec3 v = cell_vel(c);
+                float outw = -dot(v, e) / (el * (length(v) + 0.05));
+                front = clamp(el * 4.0, 0.0, 1.0) * clamp(outw, 0.0, 1.0);
+            }
+            float fr = clamp(P(P_DIST_FRONT), 0.0, 1.0);
+            float w = (1.0 - fr) * mask + fr * front;
+            if (w > 0.0) {
+                float ts = P(P_TIME) * 3.0;
+                vec3 q = pw + vec3(-0.53 * ts, 0.71 * ts, 0.37 * ts);
+                vec3 nz = pk_curl_noise(q, 1.0 / max(P(P_DIST_SCALE), 1e-4), 1, 7654321u);
+                f += P(P_DIST) * w * mul3(P_W2D, nz);
+            }
+        }
+        if (P(P_SHRED) > 0.0) {
+            vec3 t = 0.5 * vec3(sxp.y + sxp.w - sxm.y - sxm.w, syp.y + syp.w - sym.y - sym.w, szp.y + szp.w - szm.y - szm.w);
+            float tl = length(t);
+            if (tl > 1e-6) f += P(P_SHRED) * clamp(tl * 8.0 - 1.0, -1.0, 1.0) * clamp((abs(s.y) + s.w) * 4.0, 0.0, 1.0) / tl * t;
+        }
+    }
+    vec3 wind = P3(P_WIND);
+    if (dot(wind, wind) > 0.0 && mask > 0.0) f += wind * mask;
+    if (P(P_TGT) != 0.0 || P(P_TGT_STICK) != 0.0) { // S29: driven into a shape (the set's SDF_KIND_TARGET grids)
+        float td, tfr;
+        vec3 tv, tn;
+        if (sdf_sample_kind(SDF_KIND_TARGET, pw, td, tv, tn, tfr)) {
+            vec3 nd = mul3(P_W2D, tn);
+            // (the smoke is carried to the shape by target_transport, with its advection). Inside the shape and at its
+            // surface the velocity is taken away, so the smoke that arrived stays; at the surface only the part
+            // that leaves it
+            vec3 v = cell_vel(c);
+            float st = P(P_TGT_STICK) / max(P(P_DT), 1e-6);
+            if (td < 0.0) f -= st * v;
+            else if (td < 2.0 * h) f -= st * max(dot(v, nd), 0.0) * nd;
+        }
+    }
+    if (P(P_FIELDS) > 0.0) {
+        vec3 vw = mul3(P_D2W, cell_vel(c));
+        int ci = c.x + N().x * (c.y + N().y * c.z);
+        vec3 fw = pk_effectors(0, pw, vw, h, 0.0, ci, 0);
+        f += mul3(P_W2D, fw) * mask;
+    }
+    imageStore(scalF, c, vec4(f, 0.0));
+}
+
+bool wall_closed(int c, bool plus) { return (pc.oldn.w & (1 << (c * 2 + (plus ? 1 : 0)))) != 0; }
+
+void face_force(ivec3 f) {
+    if (any(greaterThan(f, N()))) return;
+    float dt = P(P_DT);
+    vec3 grav = P3(P_GRAV);
+    float glen = length(grav);
+    vec3 up = glen > 0.0 ? -grav / glen : vec3(0, 0, 1);
+    vec4 u = imageLoad(velA, f);
+    for (int c = 0; c < 3; c++) {
+        bool skip = false;
+        for (int e = 0; e < 3; e++)
+            if (e != c && f[e] >= N()[e]) skip = true;
+        if (skip) continue;
+        ivec3 a = f;
+        a[c] -= 1;
+        bool ina = a[c] >= 0, inb = f[c] < N()[c];
+        vec4 sa = ina ? imageLoad(scalA, a) : vec4(0.0), sb = inb ? imageLoad(scalA, f) : vec4(0.0);
+        float T = 0.5 * (sa.y + sb.y), rho = 0.5 * (sa.x + sb.x);
+        float acc = glen * P(P_GRAV_SCALE) * (P(P_BUOY_HEAT) * T - P(P_BUOY_DENS) * rho) * up[c];
+        float cf = 0.5 * ((ina ? imageLoad(scalF, a)[c] : 0.0) + (inb ? imageLoad(scalF, f)[c] : 0.0));
+        u[c] = (u[c] + dt * (acc + cf)) * P(P_DAMP);
+        // boundaries: closed walls 0, solids their velocity
+        if ((!ina && wall_closed(c, false)) || (!inb && wall_closed(c, true))) {
+            u[c] = 0.0;
+            continue;
+        }
+        bool sola = ina && imageLoad(flags0, a).x != 0u, solb = inb && imageLoad(flags0, f).x != 0u;
+        if (sola && solb) u[c] = 0.5 * (imageLoad(solidVel, a)[c] + imageLoad(solidVel, f)[c]);
+        else if (sola) u[c] = imageLoad(solidVel, a)[c];
+        else if (solb) u[c] = imageLoad(solidVel, f)[c];
+    }
+    imageStore(velA, f, u);
+}
+
+float face_div(ivec3 c) {
+    vec3 a = imageLoad(velA, c).xyz;
+    return (imageLoad(velA, c + ivec3(1, 0, 0)).x - a.x + imageLoad(velA, c + ivec3(0, 1, 0)).y - a.y +
+            imageLoad(velA, c + ivec3(0, 0, 1)).z - a.z) / P(P_H);
+}
+
+void rhs(ivec3 c) {
+    if (!in_cells(c)) return;
+    float h = P(P_H);
+    float b = imageLoad(flags0, c).x != 0u ? 0.0 : -h * h * (face_div(c) - imageLoad(auxImg, c).x);
+    imageStore(bL, c, vec4(b));
+}
+
+// The neighbor of a level's cell: its index (valid), or -1 open border (Dirichlet), -2 closed / solid (Neumann)
+int nb_kind(ivec3 c, int a, int s, ivec3 ln) {
+    ivec3 p = c;
+    p[a] += s;
+    if (p[a] < 0 || p[a] >= ln[a]) return wall_closed(a, s > 0) ? -2 : -1;
+    return pc.shift.w != 0 && imageLoad(fL, p).x != 0u ? -2 : 0; // shift.w: the level has solids (else no flag reads)
+}
+
+// One color of the red-black sweep: the dispatch covers half the x range, every thread one cell of the color.
+void smooth_cell(ivec3 gid) {
+    ivec3 ln = pc.ln.xyz;
+    ivec3 c = ivec3(2 * gid.x + ((gid.y + gid.z + pc.ln.w) & 1), gid.y, gid.z);
+    if (any(greaterThanEqual(c, ln))) return;
+    if (pc.shift.w != 0 && imageLoad(fL, c).x != 0u) {
+        imageStore(qL, c, vec4(0.0));
+        return;
+    }
+    float sum = imageLoad(bL, c).x, diag = 0.0;
+    for (int a = 0; a < 3; a++)
+        for (int s = -1; s <= 1; s += 2) {
+            int k = nb_kind(c, a, s, ln);
+            if (k == -2) continue;
+            diag += k == 0 ? 1.0 : 2.0; // open border: p = 0 on the face
+            if (k == 0) {
+                ivec3 p = c;
+                p[a] += s;
+                sum += imageLoad(qL, p).x;
+            }
+        }
+    imageStore(qL, c, vec4(diag > 0.0 ? sum / diag : 0.0));
+}
+
+float residual_at(ivec3 c, ivec3 ln) {
+    if (pc.shift.w != 0 && imageLoad(fL, c).x != 0u) return 0.0;
+    float q = imageLoad(qL, c).x, aq = 0.0;
+    for (int a = 0; a < 3; a++)
+        for (int s = -1; s <= 1; s += 2) {
+            int k = nb_kind(c, a, s, ln);
+            if (k == -2) continue;
+            float qn = 0.0;
+            if (k == 0) {
+                ivec3 p = c;
+                p[a] += s;
+                qn = imageLoad(qL, p).x;
+            }
+            aq += k == 0 ? q - qn : 2.0 * q;
+        }
+    return imageLoad(bL, c).x - aq;
+}
+
+void restrict_cell(ivec3 c) {
+    if (any(greaterThanEqual(c, pc.cn.xyz))) return;
+    float sum = 0.0;
+    for (int k = 0; k < 8; k++) sum += residual_at(2 * c + ivec3(k & 1, (k >> 1) & 1, (k >> 2) & 1), pc.ln.xyz);
+    bool solid = imageLoad(fC, c).x != 0u;
+    imageStore(bC, c, vec4(solid ? 0.0 : 0.5 * sum));
+    imageStore(qC, c, vec4(0.0));
+}
+
+void prolong_cell(ivec3 c) {
+    ivec3 ln = pc.ln.xyz, cn = pc.cn.xyz;
+    if (any(greaterThanEqual(c, ln))) return;
+    if (imageLoad(fL, c).x != 0u) return;
+    ivec3 I = c >> 1;
+    ivec3 o = ivec3((c.x & 1) != 0 ? 1 : -1, (c.y & 1) != 0 ? 1 : -1, (c.z & 1) != 0 ? 1 : -1);
+    float v = 0.0;
+    for (int k = 0; k < 8; k++) {
+        ivec3 far = ivec3(k & 1, (k >> 1) & 1, (k >> 2) & 1);
+        ivec3 p = I + far * o;
+        float sgn = 1.0; // outside: an open border's ghost is the mirror (zero on the face), a closed one's the same
+        for (int a = 0; a < 3; a++)
+            if (p[a] < 0 || p[a] >= cn[a]) {
+                if (!wall_closed(a, p[a] >= cn[a])) sgn = -sgn;
+                p[a] = clamp(p[a], 0, cn[a] - 1);
+            }
+        vec3 w = mix(vec3(0.75), vec3(0.25), vec3(far));
+        v += sgn * w.x * w.y * w.z * imageLoad(qC, p).x;
+    }
+    imageStore(qL, c, vec4(imageLoad(qL, c).x + v));
+}
+
+void flags_down(ivec3 c) {
+    if (any(greaterThanEqual(c, pc.cn.xyz))) return;
+    uint all_s = 1u;
+    for (int k = 0; k < 8; k++) all_s &= imageLoad(fL, 2 * c + ivec3(k & 1, (k >> 1) & 1, (k >> 2) & 1)).x;
+    imageStore(fC, c, uvec4(all_s));
+}
+
+// The coarsest level, every sweep in one workgroup (shared memory)
+#define COARSE_MAX 2048
+shared float s_q[COARSE_MAX];
+shared float s_b[COARSE_MAX];
+shared uint s_f[COARSE_MAX];
+
+void coarse_solve() {
+    ivec3 ln = pc.ln.xyz;
+    int total = ln.x * ln.y * ln.z;
+    int tid = int(gl_LocalInvocationIndex), nt = int(gl_WorkGroupSize.x * gl_WorkGroupSize.y * gl_WorkGroupSize.z);
+    for (int i = tid; i < total; i += nt) {
+        ivec3 c = ivec3(i % ln.x, (i / ln.x) % ln.y, i / (ln.x * ln.y));
+        s_q[i] = imageLoad(qL, c).x;
+        s_b[i] = imageLoad(bL, c).x;
+        s_f[i] = imageLoad(fL, c).x;
+    }
+    barrier();
+    for (int sweep = 0; sweep < pc.ln.w; sweep++)
+        for (int par = 0; par < 2; par++) {
+            for (int i = tid; i < total; i += nt) {
+                ivec3 c = ivec3(i % ln.x, (i / ln.x) % ln.y, i / (ln.x * ln.y));
+                if (((c.x + c.y + c.z) & 1) != par) continue;
+                if (s_f[i] != 0u) {
+                    s_q[i] = 0.0;
+                    continue;
+                }
+                float sum = s_b[i], diag = 0.0;
+                for (int a = 0; a < 3; a++)
+                    for (int s = -1; s <= 1; s += 2) {
+                        ivec3 p = c;
+                        p[a] += s;
+                        if (p[a] < 0 || p[a] >= ln[a]) {
+                            if (wall_closed(a, s > 0)) continue;
+                            diag += 2.0;
+                            continue;
+                        }
+                        int j = p.x + ln.x * (p.y + ln.y * p.z);
+                        if (s_f[j] != 0u) continue;
+                        diag += 1.0;
+                        sum += s_q[j];
+                    }
+                s_q[i] = diag > 0.0 ? sum / diag : 0.0;
+            }
+            barrier();
+        }
+    for (int i = tid; i < total; i += nt) {
+        ivec3 c = ivec3(i % ln.x, (i / ln.x) % ln.y, i / (ln.x * ln.y));
+        imageStore(qL, c, vec4(s_q[i]));
+    }
+}
+
+void gradient(ivec3 f) {
+    if (any(greaterThan(f, N()))) return;
+    float ih = 1.0 / P(P_H);
+    vec4 u = imageLoad(velA, f);
+    for (int c = 0; c < 3; c++) {
+        bool skip = false;
+        for (int e = 0; e < 3; e++)
+            if (e != c && f[e] >= N()[e]) skip = true;
+        if (skip) continue;
+        ivec3 a = f;
+        a[c] -= 1;
+        bool ina = a[c] >= 0, inb = f[c] < N()[c];
+        if ((!ina && wall_closed(c, false)) || (!inb && wall_closed(c, true))) continue;
+        if ((ina && imageLoad(flags0, a).x != 0u) || (inb && imageLoad(flags0, f).x != 0u)) continue;
+        float qa = ina ? imageLoad(q0, a).x : 0.0, qb = inb ? imageLoad(q0, f).x : 0.0;
+        u[c] -= (qb - qa) * ((ina && inb) ? ih : 2.0 * ih); // an open border face: half a cell from its cell
+    }
+    imageStore(velA, f, u);
+}
+
+// Occupancy of the 8^3 bricks and the packed render data: one workgroup per brick (8x8x8). g_out: [0] brick count,
+// [1..6] bounds of the occupied cells (min xyz, max xyz, as uint with an offset of 2^20), [8] max |u| (float bits),
+// [16..] per brick 4 uints (virtual brick origin xyz, 0) then 512 * 2 uints (density, temperature | fuel, flame as
+// half pairs); the bricks start at word 16 + capacity * 4. pc.cn.x: brick capacity.
+#define OUT_BRICKS 16
+shared uint s_occ;
+shared uint s_slot;
+shared uint s_vmax;
+shared uint s_lo[3], s_hi[3]; // the brick's occupied cells: one global atomic per brick, not per cell
+
+void pack(ivec3 c) {
+    uint tid = gl_LocalInvocationIndex;
+    if (tid == 0u) {
+        s_occ = 0u, s_vmax = 0u;
+        s_lo[0] = s_lo[1] = s_lo[2] = 0xffffffffu;
+        s_hi[0] = s_hi[1] = s_hi[2] = 0u;
+    }
+    barrier();
+    vec4 s = in_cells(c) ? imageLoad(scalA, c) : vec4(0.0);
+    if (in_cells(c)) {
+        vec3 u = abs(imageLoad(velA, c).xyz);
+        atomicMax(s_vmax, floatBitsToUint(max(u.x, max(u.y, u.z))));
+    }
+    bool occ = in_cells(c) && content(s) > P(P_THRESHOLD);
+    if (occ) atomicOr(s_occ, 1u);
+    if (occ) {
+        ivec3 v = c + (1 << 20);
+        atomicMin(s_lo[0], uint(v.x)), atomicMin(s_lo[1], uint(v.y)), atomicMin(s_lo[2], uint(v.z));
+        atomicMax(s_hi[0], uint(v.x)), atomicMax(s_hi[1], uint(v.y)), atomicMax(s_hi[2], uint(v.z));
+    }
+    barrier();
+    if (tid == 0u) atomicMax(g_out[8], s_vmax);
+    if (s_occ == 0u) return;
+    if (tid == 0u) {
+        atomicMin(g_out[1], s_lo[0]), atomicMin(g_out[2], s_lo[1]), atomicMin(g_out[3], s_lo[2]);
+        atomicMax(g_out[4], s_hi[0]), atomicMax(g_out[5], s_hi[1]), atomicMax(g_out[6], s_hi[2]);
+    }
+    if (tid == 0u) s_slot = atomicAdd(g_out[0], 1u);
+    barrier();
+    uint slot = s_slot;
+    if (slot >= uint(pc.cn.x)) return;
+    if (tid == 0u) {
+        ivec3 b = (ivec3(gl_WorkGroupID) * 8) + ivec3(P3(P_BOX_LO));
+        g_out[OUT_BRICKS + slot * 4u] = uint(b.x);
+        g_out[OUT_BRICKS + slot * 4u + 1u] = uint(b.y);
+        g_out[OUT_BRICKS + slot * 4u + 2u] = uint(b.z);
+        g_out[OUT_BRICKS + slot * 4u + 3u] = 0u;
+    }
+    uint base = OUT_BRICKS + uint(pc.cn.x) * 4u + slot * 1024u;
+    // voxel order inside the brick: x fastest (VolumeGrid's)
+    uint lid = gl_LocalInvocationID.x + 8u * (gl_LocalInvocationID.y + 8u * gl_LocalInvocationID.z);
+    g_out[base + lid * 2u] = packHalf2x16(s.xy);
+    g_out[base + lid * 2u + 1u] = packHalf2x16(s.zw);
+}
+
+void copy_resize(ivec3 f) {
+    // new box texel f; the old one is f + shift
+    ivec3 o = f + pc.shift.xyz;
+    ivec3 on = pc.oldn.xyz;
+    if (all(lessThanEqual(f, N()))) {
+        bool inf = all(greaterThanEqual(o, ivec3(0))) && all(lessThanEqual(o, on));
+        imageStore(velA, f, inf ? imageLoad(oldVel, o) : vec4(0.0));
+        if (in_cells(f)) {
+            bool inc = inf && all(lessThan(o, on));
+            imageStore(scalA, f, inc ? imageLoad(oldScal, o) : vec4(0.0));
+            imageStore(q0, f, inc ? imageLoad(oldQ, o) : vec4(0.0));
+        }
+    }
+}
+
+void divergence(ivec3 c) {
+    if (!in_cells(c) || imageLoad(flags0, c).x != 0u) return;
+    float d = abs(face_div(c) - imageLoad(auxImg, c).x);
+    atomicMax(g_out[9], floatBitsToUint(d));
+    vec3 u = abs(imageLoad(velA, c).xyz);
+    atomicMax(g_out[8], floatBitsToUint(max(u.x, max(u.y, u.z))));
+}
+
+void clear_all(ivec3 f) {
+    if (any(greaterThan(f, N()))) return;
+    imageStore(velA, f, vec4(0.0));
+    if (in_cells(f)) {
+        imageStore(scalA, f, vec4(0.0));
+        imageStore(q0, f, vec4(0.0));
+        imageStore(flags0, f, uvec4(0u));
+        imageStore(auxImg, f, vec4(0.0));
+        imageStore(solidVel, f, vec4(0.0));
+    }
+}
+
+void main() {
+    ivec3 g = ivec3(gl_GlobalInvocationID);
+    if (MODE == M_ADV_SCAL1 || MODE == M_ADV_SCAL2) adv_scal(g);
+    else if (MODE == M_ADV_VEL1 || MODE == M_ADV_VEL2) adv_vel(g);
+    else if (MODE == M_SOURCES) sources(g);
+    else if (MODE == M_EMIT_VEL) emit_vel(g);
+    else if (MODE == M_CURL) curl(g);
+    else if (MODE == M_CELL_FORCE) cell_force(g);
+    else if (MODE == M_FACE_FORCE) face_force(g);
+    else if (MODE == M_RHS) rhs(g);
+    else if (MODE == M_SMOOTH) smooth_cell(g);
+    else if (MODE == M_RESTRICT) restrict_cell(g);
+    else if (MODE == M_PROLONG) prolong_cell(g);
+    else if (MODE == M_COARSE) coarse_solve();
+    else if (MODE == M_GRADIENT) gradient(g);
+    else if (MODE == M_FLAGS_DOWN) flags_down(g);
+    else if (MODE == M_PACK) pack(g);
+    else if (MODE == M_COPY) copy_resize(g);
+    else if (MODE == M_DIVERGENCE) divergence(g);
+    else if (MODE == M_CLEAR) clear_all(g);
+    else if (MODE == M_TARGET) target_pass(g);
+}

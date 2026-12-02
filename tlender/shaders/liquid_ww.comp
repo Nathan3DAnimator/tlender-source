@@ -1,0 +1,357 @@
+#version 450
+// S16: the liquid's whitewater (spray, foam, bubbles) on the GPU, from the solver's particles where they already are
+// (src/liquid_gpu.c records the passes; src/liquid_whitewater.c is the same method on the CPU, Ihmsen et al. 2012).
+// Nothing is read back to make it: the liquid's particles are binned on the GPU (fixed-point sums with integer atomics,
+// so the order the threads add in does not matter), the potentials and the emission are per cell, the old whitewater
+// moves, the dead ones are dropped by a scan (their order kept) and the new ones are written in the order of their cells,
+// as the CPU does. Only the result goes back, already quantized for the cache (8 bytes each).
+#extension GL_EXT_control_flow_attributes : enable
+layout(local_size_x = 256) in;
+
+layout(std430, set = 0, binding = 0) readonly buffer BP { vec4 p_pos[]; };   // the liquid's particles (xyz)
+layout(std430, set = 0, binding = 1) readonly buffer BS { uint g_src[]; };   // per node: bit 0 solid
+layout(std430, set = 0, binding = 2) buffer BC { int g_cnt[]; };            // per node: particles in the cell
+layout(std430, set = 0, binding = 3) buffer BV { ivec4 g_vs[]; };           // per node: fixed-point velocity sums
+layout(std430, set = 0, binding = 4) buffer BM { vec4 g_v[]; };             // per node: mean velocity
+layout(std430, set = 0, binding = 5) buffer BN { vec4 g_n[]; };             // per node: surface normal, w: 1 at the surface
+layout(std430, set = 0, binding = 6) buffer BE { uint g_emit[]; };          // per node: new particles of the cell
+layout(std430, set = 0, binding = 7) buffer BX { uint g_scan[]; };          // the scans' output (nodes, then whitewater)
+layout(std430, set = 0, binding = 8) buffer BB { uint g_bsum[]; };          // the scans' block sums
+layout(std430, set = 0, binding = 9) buffer BAP { vec4 wa_p[]; };           // whitewater: xyz, w life
+layout(std430, set = 0, binding = 10) buffer BAV { vec4 wa_v[]; };          // whitewater: velocity, w type
+layout(std430, set = 0, binding = 11) buffer BBP { vec4 wb_p[]; };
+layout(std430, set = 0, binding = 12) buffer BBV { vec4 wb_v[]; };
+layout(std430, set = 0, binding = 13) buffer BF { uint g_flag[]; };         // per whitewater: alive
+layout(std430, set = 0, binding = 14) buffer BT { uint g_ctr[]; };          // counters (C_*), then the indirect dispatch
+layout(std430, set = 0, binding = 15) buffer BQ { uvec2 g_q[]; };           // quantized result
+layout(std430, set = 0, binding = 16) readonly buffer BPAR { vec4 g_par[]; }; // the frame's settings (P_*)
+layout(std430, set = 0, binding = 17) readonly buffer BPV { vec4 p_vel[]; };  // the liquid's particles' velocities
+
+layout(push_constant) uniform PC {
+    int mode;
+    int n;        // the pass's element count
+    int target;   // scans: 0 the nodes' emission, 1 the whitewater's flags
+    int pad;
+} pc;
+
+// g_par
+#define P_DIMS 0  // sx, sy, sz, N (as floats)
+#define P_REAL 1  // rx, ry, rz, particles of a full cell
+#define P_OH 2    // origin xyz, h
+#define P_GDT 3   // gravity xyz, dt
+#define P_POT1 4  // energy min, max, trapped air min, max
+#define P_POT2 5  // wave crest min, max, trapped air rate, wave crest rate
+#define P_LIFE 6  // lifetime min, max, spray drag, bubble buoyancy
+#define P_MISC 7  // bubble drag, foam decay, frame (bits), flags (bits: spray 1, foam 2, bubbles 4)
+#define P_QUANT 8 // lo xyz, ww max (bits)
+#define P_QSIZE 9 // size xyz, -
+
+// counters
+#define C_OLD 0
+#define C_ALIVE 1
+#define C_EMIT 2
+#define C_NEW 3
+#define C_DISPATCH 4 // x, y, z of the quantize pass
+
+#define M_BIN 0
+#define M_MEAN_NORMAL 1
+#define M_ADVECT 2
+#define M_SCAN_A 3
+#define M_SCAN_B 4
+#define M_SCAN_C 5
+#define M_COMPACT 6
+#define M_EMIT_COUNT 7
+#define M_SPAWN 8
+#define M_FINAL 9
+#define M_QUANT 10
+
+#define WW_VSCALE 1024.0
+#define WW_VMAX 100.0
+#define LQW_SPRAY 0u
+#define LQW_FOAM 1u
+#define LQW_BUBBLE 2u
+
+int SX, SY, SZ, NN, RX, RY, RZ, PPC;
+vec3 ORG;
+float H;
+
+void load_dims() {
+    vec4 d = g_par[P_DIMS], r = g_par[P_REAL], o = g_par[P_OH];
+    SX = int(d.x), SY = int(d.y), SZ = int(d.z), NN = int(d.w);
+    RX = int(r.x), RY = int(r.y), RZ = int(r.z), PPC = int(r.w);
+    ORG = o.xyz, H = o.w;
+}
+
+uint nidx(int i, int j, int k) { return uint(i) + uint(SX) * (uint(j) + uint(SY) * uint(k)); }
+
+uint ww_hash(uint x) {
+    x ^= x >> 16;
+    x *= 0x7feb352du;
+    x ^= x >> 15;
+    x *= 0x846ca68bu;
+    x ^= x >> 16;
+    return x;
+}
+float ww_rnd(uint a, uint b, uint c) {
+    uint h = ww_hash(a * 0x9E3779B1u ^ ww_hash(b + 0x85EBCA77u * c));
+    return float(h >> 8) * (1.0 / 16777216.0);
+}
+
+bool cell_of(vec3 x, out int i, out int j, out int k) {
+    i = int(floor((x.x - ORG.x) / H));
+    j = int(floor((x.y - ORG.y) / H));
+    k = int(floor((x.z - ORG.z) / H));
+    return i >= 1 && j >= 1 && k >= 1 && i <= RX && j <= RY && k <= RZ;
+}
+
+float density(int i, int j, int k) {
+    if (i < 0 || j < 0 || k < 0 || i >= SX || j >= SY || k >= SZ) return 0.0;
+    float r = float(g_cnt[nidx(i, j, k)]) / float(PPC);
+    return r > 1.0 ? 1.0 : r;
+}
+
+float clamp_pot(float v, float lo, float hi) {
+    if (hi <= lo) return v >= hi ? 1.0 : 0.0;
+    return (min(v, hi) - min(v, lo)) / (hi - lo);
+}
+
+// the liquid's velocity at x (weighted trilinear over the fluid cells' centres) and the liquid's density around it
+bool sample_liquid(vec3 x, out vec3 u, out float dens) {
+    vec3 f = (x - ORG) / H - 0.5;
+    int i0 = int(floor(f.x)), j0 = int(floor(f.y)), k0 = int(floor(f.z));
+    vec3 t = f - vec3(i0, j0, k0);
+    float sw = 0.0, sd = 0.0;
+    vec3 su = vec3(0.0);
+    for (int c = 0; c < 8; c++) {
+        int i = i0 + (c & 1), j = j0 + ((c >> 1) & 1), k = k0 + (c >> 2);
+        if (i < 0 || j < 0 || k < 0 || i >= SX || j >= SY || k >= SZ) continue;
+        float wt = ((c & 1) != 0 ? t.x : 1.0 - t.x) * (((c >> 1) & 1) != 0 ? t.y : 1.0 - t.y) * ((c >> 2) != 0 ? t.z : 1.0 - t.z);
+        uint id = nidx(i, j, k);
+        float r = float(g_cnt[id]) / float(PPC);
+        sd += wt * (r > 1.0 ? 1.0 : r);
+        if (g_cnt[id] == 0) continue;
+        sw += wt;
+        su += wt * g_v[id].xyz;
+    }
+    dens = sd;
+    u = vec3(0.0);
+    if (sw <= 1e-6) return false;
+    u = su / sw;
+    return true;
+}
+
+uint cell_emission(int i, int j, int k, uint frame) {
+    uint id = nidx(i, j, k);
+    if (g_cnt[id] == 0) return 0u;
+    vec4 P1 = g_par[P_POT1], P2 = g_par[P_POT2];
+    vec3 vi = g_v[id].xyz;
+    float e = 0.5 * (vi.x * vi.x + vi.y * vi.y + vi.z * vi.z);
+    float pe = clamp_pot(e, P1.x, P1.y);
+    if (pe <= 0.0) return 0u;
+    float ta = 0.0, wc = 0.0;
+    vec4 nn = g_n[id];
+    bool surf = nn.w != 0.0;
+    vec3 ni = nn.xyz;
+    float vl = sqrt(2.0 * e);
+    float vn = vl > 1e-6 ? (vi.x * ni.x + vi.y * ni.y + vi.z * ni.z) / vl : 0.0;
+    for (int dk = -1; dk <= 1; dk++)
+        for (int dj = -1; dj <= 1; dj++)
+            for (int di = -1; di <= 1; di++) {
+                if (di == 0 && dj == 0 && dk == 0) continue;
+                int a = i + di, b = j + dj, c = k + dk;
+                if (a < 1 || b < 1 || c < 1 || a > RX || b > RY || c > RZ) continue;
+                uint nb = nidx(a, b, c);
+                if (g_cnt[nb] == 0) continue;
+                float dist = sqrt(float(di * di + dj * dj + dk * dk));
+                float wgt = 1.0 - dist / 2.0;
+                vec3 xij = vec3(-float(di) / dist, -float(dj) / dist, -float(dk) / dist);
+                vec3 vij = vi - g_v[nb].xyz;
+                float l = sqrt(vij.x * vij.x + vij.y * vij.y + vij.z * vij.z);
+                if (l > 1e-6) ta += l * (1.0 - (vij.x * xij.x + vij.y * xij.y + vij.z * xij.z) / l) * wgt;
+                if (surf && g_n[nb].w != 0.0) {
+                    float nd = -(xij.x * ni.x + xij.y * ni.y + xij.z * ni.z);
+                    vec3 nj = g_n[nb].xyz;
+                    if (nd < 0.0) wc += (1.0 - (ni.x * nj.x + ni.y * nj.y + ni.z * nj.z)) * wgt;
+                }
+            }
+    float pta = clamp_pot(ta, P1.z, P1.w);
+    float pwc = surf && vn >= 0.6 ? clamp_pot(wc, P2.x, P2.y) : 0.0;
+    float cnt = pe * (P2.z * pta + P2.w * pwc) * g_par[P_GDT].w;
+    if (cnt <= 0.0) return 0u;
+    int whole = int(cnt);
+    if (ww_rnd(frame, id, 0x51u) < cnt - float(whole)) whole++;
+    return uint(whole > 64 ? 64 : whole);
+}
+
+shared uint s_scan[256];
+
+// the exclusive scan of 256 values in shared memory (Hillis-Steele on the inclusive sums, then shifted)
+uint block_scan(uint v, uint lid, out uint total) {
+    s_scan[lid] = v;
+    barrier();
+    for (uint off = 1u; off < 256u; off <<= 1u) {
+        uint t = lid >= off ? s_scan[lid - off] : 0u;
+        barrier();
+        s_scan[lid] += t;
+        barrier();
+    }
+    total = s_scan[255];
+    uint incl = s_scan[lid];
+    barrier();
+    return incl - v;
+}
+
+uint scan_in(uint i) { return pc.target == 0 ? g_emit[i] : g_flag[i]; }
+
+void main() {
+    load_dims();
+    uint gid = gl_GlobalInvocationID.x;
+    uint lid = gl_LocalInvocationID.x;
+    int mode = pc.mode;
+    vec4 MISC = g_par[P_MISC];
+    uint frame = floatBitsToUint(MISC.z), flags = floatBitsToUint(MISC.w);
+    if (mode == M_BIN) {
+        if (gid >= uint(pc.n)) return;
+        int i, j, k;
+        if (!cell_of(p_pos[gid].xyz, i, j, k)) return;
+        uint id = nidx(i, j, k);
+        atomicAdd(g_cnt[id], 1);
+        vec3 v = clamp(p_vel[gid].xyz, vec3(-WW_VMAX), vec3(WW_VMAX));
+        atomicAdd(g_vs[id].x, int(roundEven(v.x * WW_VSCALE)));
+        atomicAdd(g_vs[id].y, int(roundEven(v.y * WW_VSCALE)));
+        atomicAdd(g_vs[id].z, int(roundEven(v.z * WW_VSCALE)));
+    } else if (mode == M_MEAN_NORMAL) {
+        if (gid >= uint(NN)) return;
+        int i = int(gid % uint(SX)), j = int((gid / uint(SX)) % uint(SY)), k = int(gid / uint(SX * SY));
+        int n = g_cnt[gid];
+        ivec4 s = g_vs[gid];
+        g_v[gid] = n != 0 ? vec4(float(s.x) / (WW_VSCALE * float(n)), float(s.y) / (WW_VSCALE * float(n)), float(s.z) / (WW_VSCALE * float(n)), 0.0)
+                          : vec4(0.0);
+        vec4 nn = vec4(0.0);
+        if (n != 0 && k >= 1 && k < SZ - 1 && j >= 1 && j < SY - 1 && i >= 1 && i < SX - 1) {
+            bool surf = false;
+            for (int q = 0; q < 6 && !surf; q++) {
+                ivec3 d = ivec3(q == 0 ? -1 : q == 1 ? 1 : 0, q == 2 ? -1 : q == 3 ? 1 : 0, q == 4 ? -1 : q == 5 ? 1 : 0);
+                uint nb = nidx(i + d.x, j + d.y, k + d.z);
+                surf = g_cnt[nb] == 0 && (g_src[nb] & 1u) == 0u;
+            }
+            if (surf) {
+                float gx = density(i + 1, j, k) - density(i - 1, j, k);
+                float gy = density(i, j + 1, k) - density(i, j - 1, k);
+                float gz = density(i, j, k + 1) - density(i, j, k - 1);
+                float l = sqrt(gx * gx + gy * gy + gz * gz);
+                if (l >= 1e-6) nn = vec4(-gx / l, -gy / l, -gz / l, 1.0);
+            }
+        }
+        g_n[gid] = nn;
+    } else if (mode == M_ADVECT) {
+        if (gid >= uint(pc.n)) return;
+        vec4 L = g_par[P_LIFE];
+        vec3 grav = g_par[P_GDT].xyz;
+        float fdt = g_par[P_GDT].w;
+        vec3 pos = wa_p[gid].xyz, vel = wa_v[gid].xyz;
+        float life = wa_p[gid].w;
+        uint type = uint(wa_v[gid].w);
+        float sp = sqrt(vel.x * vel.x + vel.y * vel.y + vel.z * vel.z);
+        int sub = int(ceil(sp * fdt / H));
+        sub = sub < 1 ? 1 : sub > 8 ? 8 : sub;
+        float dt = fdt / float(sub);
+        for (int st = 0; st < sub && life > 0.0; st++) {
+            vec3 u;
+            float dens;
+            bool in_liquid = sample_liquid(pos, u, dens);
+            type = dens < 0.15 || !in_liquid ? LQW_SPRAY : dens > 0.6 ? LQW_BUBBLE : LQW_FOAM;
+            if (type == LQW_SPRAY) {
+                float kd = min(L.z * dt, 1.0);
+                vel += grav * dt - vel * kd;
+                if ((flags & 1u) == 0u) life = 0.0;
+            } else if (type == LQW_BUBBLE) {
+                float kd = min(MISC.x, 1.0);
+                vel += -L.w * grav * dt + kd * (u - vel);
+                if ((flags & 4u) == 0u) life = 0.0;
+            } else {
+                vel = u;
+                life -= dt * (MISC.y > 0.0 ? MISC.y : 1.0);
+                if ((flags & 2u) == 0u) life = 0.0;
+            }
+            if (type != LQW_FOAM) life -= dt * 0.25;
+            pos += vel * dt;
+            int i, j, k;
+            if (!cell_of(pos, i, j, k) || (g_src[nidx(i, j, k)] & 1u) != 0u) life = 0.0;
+        }
+        wa_p[gid] = vec4(pos, life);
+        wa_v[gid] = vec4(vel, float(type));
+        g_flag[gid] = life > 0.0 ? 1u : 0u;
+    } else if (mode == M_SCAN_A) {
+        // the sum of each block of 256
+        uint v = gid < uint(pc.n) ? scan_in(gid) : 0u, total;
+        block_scan(v, lid, total);
+        if (lid == 0u) g_bsum[gl_WorkGroupID.x] = total;
+    } else if (mode == M_SCAN_B) {
+        // one workgroup: the exclusive scan of the block sums (pc.n blocks), the grand total after them
+        uint carry = 0u;
+        for (uint base = 0u; base < uint(pc.n); base += 256u) {
+            uint i = base + lid;
+            uint v = i < uint(pc.n) ? g_bsum[i] : 0u, total;
+            uint ex = block_scan(v, lid, total);
+            if (i < uint(pc.n)) g_bsum[i] = carry + ex;
+            carry += total;
+            barrier();
+        }
+        if (lid == 0u) {
+            g_bsum[uint(pc.n)] = carry;
+            g_ctr[pc.target == 0 ? C_EMIT : C_ALIVE] = carry;
+        }
+    } else if (mode == M_SCAN_C) {
+        uint v = gid < uint(pc.n) ? scan_in(gid) : 0u, total;
+        uint ex = block_scan(v, lid, total);
+        if (gid < uint(pc.n)) g_scan[(pc.target == 0 ? 0u : uint(NN)) + gid] = g_bsum[gl_WorkGroupID.x] + ex;
+    } else if (mode == M_COMPACT) {
+        if (gid >= uint(pc.n) || g_flag[gid] == 0u) return;
+        uint at = g_scan[uint(NN) + gid];
+        wb_p[at] = wa_p[gid];
+        wb_v[at] = wa_v[gid];
+    } else if (mode == M_EMIT_COUNT) {
+        if (gid >= uint(NN)) return;
+        int i = int(gid % uint(SX)), j = int((gid / uint(SX)) % uint(SY)), k = int(gid / uint(SX * SY));
+        bool real = i >= 1 && j >= 1 && k >= 1 && i <= RX && j <= RY && k <= RZ;
+        g_emit[gid] = real ? cell_emission(i, j, k, frame) : 0u;
+    } else if (mode == M_SPAWN) {
+        if (gid >= uint(NN)) return;
+        uint e = g_emit[gid];
+        if (e == 0u) return;
+        uint alive = g_ctr[C_ALIVE];
+        uint wmax = floatBitsToUint(g_par[P_QUANT].w);
+        uint room = wmax > alive ? wmax - alive : 0u;
+        uint first = g_scan[gid];
+        if (first >= room) return;
+        if (first + e > room) e = room - first;
+        int i = int(gid % uint(SX)), j = int((gid / uint(SX)) % uint(SY)), k = int(gid / uint(SX * SY));
+        vec4 L = g_par[P_LIFE];
+        bool surf = g_n[gid].w != 0.0;
+        for (uint q = 0u; q < e; q++) {
+            uint p = alive + first + q;
+            uint seed = gid * 64u + q;
+            vec3 pos = ORG + (vec3(i, j, k) + vec3(ww_rnd(frame, seed, 1u), ww_rnd(frame, seed, 2u), ww_rnd(frame, seed, 3u))) * H;
+            float t = ww_rnd(frame, seed, 4u);
+            wb_p[p] = vec4(pos, L.x + (L.y - L.x) * t);
+            wb_v[p] = vec4(g_v[gid].xyz, float(surf ? LQW_FOAM : LQW_BUBBLE));
+        }
+    } else if (mode == M_FINAL) {
+        if (gid != 0u) return;
+        uint alive = g_ctr[C_ALIVE], total = g_ctr[C_EMIT];
+        uint wmax = floatBitsToUint(g_par[P_QUANT].w);
+        uint room = wmax > alive ? wmax - alive : 0u;
+        uint n = alive + min(total, room);
+        g_ctr[C_NEW] = n;
+        g_ctr[C_DISPATCH] = (n + 255u) / 256u;
+        g_ctr[C_DISPATCH + 1] = 1u;
+        g_ctr[C_DISPATCH + 2] = 1u;
+    } else if (mode == M_QUANT) {
+        if (gid >= g_ctr[C_NEW]) return;
+        vec3 lo = g_par[P_QUANT].xyz, sz = g_par[P_QSIZE].xyz;
+        vec3 t = clamp((wb_p[gid].xyz - lo) / sz, vec3(0.0), vec3(1.0));
+        uvec3 q = uvec3(roundEven(t * 65535.0));
+        g_q[gid] = uvec2(q.x | (q.y << 16), q.z | (uint(wb_v[gid].w) << 16));
+    }
+}

@@ -1,0 +1,7 @@
+use_motion_blur 1
+shutter 0.7000
+position START
+steps 3
+pass_vector 1
+rolling TOP 0.2500
+curve 0.000 0.256 0.440 0.626 0.786 0.883 0.950 0.990 1.000 0.990 0.950 0.883 0.786 0.626 0.440 0.256 0.000

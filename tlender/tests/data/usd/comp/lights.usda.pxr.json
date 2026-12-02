@@ -1,0 +1,1078 @@
+{
+"blender": "5.1.2",
+"file": "lights.usda",
+"stage": {
+"upAxis": "Z",
+"metersPerUnit": 1.0,
+"startTimeCode": 0.0,
+"endTimeCode": 0.0,
+"timeCodesPerSecond": 24.0,
+"framesPerSecond": 24.0,
+"defaultPrim": "Lights"
+},
+"prims": [
+{
+"path": "/Lights",
+"type": "Xform",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Lights/SphereNorm",
+"type": "SphereLight",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"LightAPI",
+"CollectionAPI:lightLink",
+"CollectionAPI:shadowLink"
+],
+"attrs": {
+"inputs:color": {
+"type": "color3f",
+"variability": "VariabilityVarying",
+"value": [
+1.0,
+0.5,
+0.25
+]
+},
+"inputs:exposure": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 1.0
+},
+"inputs:intensity": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 100.0
+},
+"inputs:normalize": {
+"type": "bool",
+"variability": "VariabilityVarying",
+"value": true
+},
+"inputs:radius": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 0.5
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Lights/SphereRaw",
+"type": "SphereLight",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"LightAPI",
+"CollectionAPI:lightLink",
+"CollectionAPI:shadowLink"
+],
+"attrs": {
+"inputs:intensity": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 100.0
+},
+"inputs:radius": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 0.5
+},
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+2.0,
+0.0,
+0.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+2.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+2.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Lights/SpherePoint",
+"type": "SphereLight",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"LightAPI",
+"CollectionAPI:lightLink",
+"CollectionAPI:shadowLink"
+],
+"attrs": {
+"inputs:intensity": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 100.0
+},
+"inputs:radius": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 0.5
+},
+"treatAsPoint": {
+"type": "bool",
+"variability": "VariabilityVarying",
+"value": true
+},
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+4.0,
+0.0,
+0.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+4.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+4.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Lights/Spot",
+"type": "SphereLight",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"LightAPI",
+"CollectionAPI:lightLink",
+"CollectionAPI:shadowLink",
+"ShapingAPI"
+],
+"attrs": {
+"inputs:intensity": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 50.0
+},
+"inputs:normalize": {
+"type": "bool",
+"variability": "VariabilityVarying",
+"value": true
+},
+"inputs:radius": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 0.1
+},
+"inputs:shaping:cone:angle": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 30.0
+},
+"inputs:shaping:cone:softness": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 0.2
+},
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+6.0,
+0.0,
+0.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+6.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+6.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Lights/DiskRaw",
+"type": "DiskLight",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"LightAPI",
+"CollectionAPI:lightLink",
+"CollectionAPI:shadowLink"
+],
+"attrs": {
+"inputs:intensity": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 10.0
+},
+"inputs:radius": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 0.25
+},
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+0.0,
+2.0,
+0.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+2.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+2.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Lights/RectRaw",
+"type": "RectLight",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"LightAPI",
+"CollectionAPI:lightLink",
+"CollectionAPI:shadowLink"
+],
+"attrs": {
+"inputs:height": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 0.5
+},
+"inputs:intensity": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 10.0
+},
+"inputs:width": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 2.0
+},
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+2.0,
+2.0,
+0.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+2.0,
+2.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+2.0,
+2.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Lights/RectNorm",
+"type": "RectLight",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"LightAPI",
+"CollectionAPI:lightLink",
+"CollectionAPI:shadowLink"
+],
+"attrs": {
+"inputs:exposure": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": -1.0
+},
+"inputs:height": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 0.5
+},
+"inputs:intensity": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 10.0
+},
+"inputs:normalize": {
+"type": "bool",
+"variability": "VariabilityVarying",
+"value": true
+},
+"inputs:width": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 2.0
+},
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+4.0,
+2.0,
+0.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+4.0,
+2.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+4.0,
+2.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Lights/SunNorm",
+"type": "DistantLight",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"LightAPI",
+"CollectionAPI:lightLink",
+"CollectionAPI:shadowLink"
+],
+"attrs": {
+"inputs:angle": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 1.0
+},
+"inputs:intensity": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 2.0
+},
+"inputs:normalize": {
+"type": "bool",
+"variability": "VariabilityVarying",
+"value": true
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Lights/SunRaw",
+"type": "DistantLight",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"LightAPI",
+"CollectionAPI:lightLink",
+"CollectionAPI:shadowLink"
+],
+"attrs": {
+"inputs:angle": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 1.0
+},
+"inputs:intensity": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 2.0
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Lights/OldStyle",
+"type": "SphereLight",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"LightAPI",
+"CollectionAPI:lightLink",
+"CollectionAPI:shadowLink"
+],
+"attrs": {
+"color": {
+"type": "color3f",
+"variability": "VariabilityVarying",
+"value": [
+0.2,
+0.4,
+1.0
+]
+},
+"intensity": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 30.0
+},
+"radius": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 0.2
+},
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+0.0,
+4.0,
+0.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+4.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+4.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Lights/Cam",
+"type": "Xform",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"xformOp:rotateXYZ": {
+"type": "float3",
+"variability": "VariabilityVarying",
+"value": [
+80.0,
+0.0,
+0.0
+]
+},
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+0.0,
+-10.0,
+2.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate",
+"xformOp:rotateXYZ"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.173648,
+0.984808,
+0.0,
+0.0,
+-0.984808,
+0.173648,
+0.0,
+0.0,
+-10.0,
+2.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.173648,
+0.984808,
+0.0,
+0.0,
+-0.984808,
+0.173648,
+0.0,
+0.0,
+-10.0,
+2.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Lights/Cam/Cam",
+"type": "Camera",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"clippingRange": {
+"type": "float2",
+"variability": "VariabilityVarying",
+"value": [
+0.5,
+500.0
+]
+},
+"focalLength": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 50.0
+},
+"horizontalAperture": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 24.0
+},
+"verticalAperture": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 36.0
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.173648,
+0.984808,
+0.0,
+0.0,
+-0.984808,
+0.173648,
+0.0,
+0.0,
+-10.0,
+2.0,
+1.0
+]
+},
+"resetXformStack": false
+}
+]
+}

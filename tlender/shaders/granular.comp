@@ -1,0 +1,452 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// The deformable terrain's MLS-MPM on the GPU (granular_gpu.c): the same kernel as the CPU solver
+// (src/kernel/granular_kernel.h), one pipeline per pass (PASS):
+//   0 clear the block hash (and, sorting, the segments)   1 blocks of the particles' stencils
+//   2 the indirect dispatch of the blocks                 3 clear the blocks' nodes
+//   4 P2G straight to the grid (fixed point atomics)      5 the grid update (one workgroup per block)
+//   6 G2P and the plasticity                              7 clear the per column sums
+//   8 per column / per tile sums                          9 compaction (settled tiles and the lost ones out), grains
+//  10 sort: count the particles per block (the block of their stencil's base)
+//  11 sort: prefix sums of the counts (one workgroup)     12 sort: scatter the particles' indices in block order
+//  14 G2P by block: the same with the velocities of the 6^3 nodes read once into shared memory
+//  13 P2G by block: a workgroup per block of the sorted order adds its particles in shared memory (the 6^3 nodes
+//     their stencils reach) and then the nodes to the grid: far fewer global atomics (Gao et al. 2018)
+// The sort is made once per frame (substep 0); particles that drift out of their block's 6^3 region during the frame
+// go to the grid directly.
+layout(local_size_x = 64) in;
+layout(constant_id = 0) const int PASS = 0;
+
+layout(push_constant) uniform PC {
+    float dt;
+    float t;      // the substep's end within the frame
+    int count;    // particles
+    int hmask;    // hash capacity - 1
+    int scap;     // block slots
+    int ncols;
+    int ntiles;
+    int tx;       // tiles per row
+    int show;     // 0 loose, 1 all, 2 none
+    int grain_cap;
+    float radius; // grain radius
+    int sorting;  // 1 in the substep that sorts
+} pc;
+
+layout(std430, binding = 0) readonly buffer World { float W[]; };
+layout(std430, binding = 1) buffer PartA { vec4 PA[]; };
+layout(std430, binding = 2) buffer PartB { vec4 PB[]; };
+layout(std430, binding = 3) coherent buffer Keys { uint keys[]; };
+layout(std430, binding = 4) coherent buffer SlotOf { int slot_of[]; };
+layout(std430, binding = 5) buffer SlotKey { uint slot_key[]; };
+layout(std430, binding = 6) buffer Nodes { int nodes[]; };
+// 0 slots, 1 overflow, 2 kept, 3 grains, 4..6 dispatch of the blocks, 7..9 dispatch of the segments, 10 sorted
+layout(std430, binding = 7) coherent buffer Counters { uint ctr[]; };
+layout(std430, binding = 8) buffer ColN { int coln[]; };
+layout(std430, binding = 9) buffer ColVol { int colvol[]; };
+layout(std430, binding = 10) buffer TileSpeed { uint tspeed[]; };
+layout(std430, binding = 11) readonly buffer Settle { uint settle[]; };
+layout(std430, binding = 12) readonly buffer Heights { float heights[]; };
+layout(std430, binding = 13) buffer Grains { vec4 grains[]; };
+layout(std430, binding = 14) buffer PKey { uvec2 pkey[]; };   // the sort: block segment and rank of each particle
+layout(std430, binding = 15) buffer Order { uint order[]; };  // particle indices in block order
+layout(std430, binding = 16) buffer Segs { uvec4 segs[]; };   // per block of the sort: count, start, key
+layout(std430, binding = 17) buffer ColTop { uint coltop[]; }; // the highest particle per column (gk_ordered)
+layout(std430, binding = 18) buffer Feedback { uint fbsum[]; }; // two-way coupling: GK_FB_MAX * GK_FB_SUMS (lo, hi)
+
+#define KERNEL_GLSL
+#define GK_ARG int gk
+#define gkw(g, i) W[(i)]
+#include "kernel/granular_kernel.h"
+
+#define NV GK_PARTICLE_VEC4
+
+shared int acc[864];   // 6^3 nodes x (mass, momentum xyz)
+shared int nslot[8];   // the grid slots of the 2^3 blocks they span
+shared uint partial[64];
+shared float vsh[648]; // 6^3 nodes x velocity (G2P by block)
+
+vec3 grid_pos(vec3 x) { return (x - vec3(W[GKW_ORIGIN], W[GKW_ORIGIN + 1], W[GKW_ORIGIN + 2])) * W[GKW_INV_DX]; }
+
+void slot_insert(int bx, int by, int bz) {
+    if (!gk_block_valid(bx, by, bz)) return;
+    uint key = gk_block_key(bx, by, bz);
+    uint h = gk_hash(key) & uint(pc.hmask);
+    for (int probe = 0; probe < 128; probe++) {
+        uint k = keys[h];
+        if (k == key) return;
+        if (k == GK_KEY_EMPTY) {
+            uint prev = atomicCompSwap(keys[h], GK_KEY_EMPTY, key);
+            if (prev == GK_KEY_EMPTY) {
+                uint s = atomicAdd(ctr[0], 1u);
+                if (s >= uint(pc.scap)) {
+                    atomicOr(ctr[1], 1u);
+                    slot_of[h] = -2;
+                } else {
+                    slot_key[s] = key;
+                    slot_of[h] = int(s);
+                }
+                return;
+            }
+            if (prev == key) return;
+        }
+        h = (h + 1u) & uint(pc.hmask);
+    }
+    atomicOr(ctr[1], 2u);
+}
+
+int slot_find(int bx, int by, int bz) {
+    if (!gk_block_valid(bx, by, bz)) return -1;
+    uint key = gk_block_key(bx, by, bz);
+    uint h = gk_hash(key) & uint(pc.hmask);
+    for (int probe = 0; probe < 128; probe++) {
+        uint k = keys[h];
+        if (k == key) return slot_of[h];
+        if (k == GK_KEY_EMPTY) return -1;
+        h = (h + 1u) & uint(pc.hmask);
+    }
+    return -1;
+}
+
+GMat3 mat_from(vec4 a, vec4 b, vec4 c, int first) { // 9 floats starting at component `first` of a, b, c...
+    float f[12] = float[12](a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w, c.x, c.y, c.z, c.w);
+    return gm3(vec3(f[first], f[first + 1], f[first + 2]), vec3(f[first + 3], f[first + 4], f[first + 5]),
+               vec3(f[first + 6], f[first + 7], f[first + 8]));
+}
+
+void global_add(int s, int nx, int ny, int nz, int m, int px, int py, int pz) {
+    if (s < 0) return;
+    int local = (nx & 3) | ((ny & 3) << 2) | ((nz & 3) << 4);
+    int base = (s * 64 + local) * 4;
+    atomicAdd(nodes[base], m);
+    atomicAdd(nodes[base + 1], px);
+    atomicAdd(nodes[base + 2], py);
+    atomicAdd(nodes[base + 3], pz);
+}
+
+// The transfer of particle p to its 27 nodes: into the shared 6^3 region at rorigin (use_shared) or the grid
+void p2g_particle(uint p, bool use_shared, ivec3 rorigin) {
+    uint pb = p * uint(NV);
+    vec4 a0 = PA[pb], a1 = PA[pb + 1u], a4 = PA[pb + 4u], a5 = PA[pb + 5u], a6 = PA[pb + 6u], a7 = PA[pb + 7u];
+    vec3 xg = grid_pos(a0.xyz);
+    GKWeights wt = gk_weights(xg);
+    int bx = int(floor(xg.x - 0.5)), by = int(floor(xg.y - 0.5)), bz = int(floor(xg.z - 0.5));
+    int x0 = bx >> 2, y0 = by >> 2, z0 = bz >> 2;
+    ivec3 rel = ivec3(bx, by, bz) - rorigin;
+    bool inside = use_shared && all(greaterThanEqual(rel, ivec3(0))) && all(lessThanEqual(rel, ivec3(3)));
+    int slots[8];
+    if (!inside)
+        for (int q = 0; q < 8; q++) slots[q] = slot_find(x0 + (q & 1), y0 + ((q >> 1) & 1), z0 + (q >> 2));
+    float dx = W[GKW_DX], inv_dx = W[GKW_INV_DX];
+    GMat3 c = mat_from(a4, a5, a6, 1);
+    GMat3 tau = gk_tau(vec3(a6.z, a6.w, a7.x), vec3(a7.y, a7.z, a7.w));
+    GMat3 aff = gk_affine(c, tau, pc.dt, inv_dx, W[GKW_INV_RHO]);
+    float mf = a0.w;
+    vec3 v = a1.xyz;
+    for (int kk = 0; kk < 3; kk++)
+        for (int jj = 0; jj < 3; jj++)
+            for (int ii = 0; ii < 3; ii++) {
+                float wgt = gk_w(wt, ii, jj, kk) * mf;
+                vec3 dpos = (vec3(float(ii), float(jj), float(kk)) - wt.fx) * dx;
+                vec3 mom = v + gm3_mulv(aff, dpos);
+                float l = length(mom);
+                if (l > 150.0) mom *= 150.0 / l;
+                int m = gk_fix(wgt, GK_FIX_M), px = gk_fix(wgt * mom.x, GK_FIX_P), py = gk_fix(wgt * mom.y, GK_FIX_P),
+                    pz = gk_fix(wgt * mom.z, GK_FIX_P);
+                int nx = bx + ii, ny = by + jj, nz = bz + kk;
+                if (inside) {
+                    int r = ((rel.z + kk) * 36 + (rel.y + jj) * 6 + (rel.x + ii)) * 4;
+                    atomicAdd(acc[r], m);
+                    atomicAdd(acc[r + 1], px);
+                    atomicAdd(acc[r + 2], py);
+                    atomicAdd(acc[r + 3], pz);
+                } else {
+                    int q = ((nx >> 2) - x0) | (((ny >> 2) - y0) << 1) | (((nz >> 2) - z0) << 2);
+                    global_add(slots[q], nx, ny, nz, m, px, py, pz);
+                }
+            }
+}
+
+// The transfer back for particle p: from the shared 6^3 region at ro (use_shared, filled by the block's workgroup) or
+// from the grid, then advection, the projection out of the bed / colliders and the plasticity
+void g2p_particle(uint p, bool use_shared, ivec3 ro) {
+    uint pb = p * uint(NV);
+    vec4 a0 = PA[pb], a1 = PA[pb + 1u], a2 = PA[pb + 2u], a3 = PA[pb + 3u], a4 = PA[pb + 4u];
+    vec3 x = a0.xyz;
+    vec3 xg = grid_pos(x);
+    GKWeights wt = gk_weights(xg);
+    int bx = int(floor(xg.x - 0.5)), by = int(floor(xg.y - 0.5)), bz = int(floor(xg.z - 0.5));
+    int x0 = bx >> 2, y0 = by >> 2, z0 = bz >> 2;
+    ivec3 rel = ivec3(bx, by, bz) - ro;
+    bool inside = use_shared && all(greaterThanEqual(rel, ivec3(0))) && all(lessThanEqual(rel, ivec3(3)));
+    int slots[8];
+    if (!inside)
+        for (int q = 0; q < 8; q++) slots[q] = slot_find(x0 + (q & 1), y0 + ((q >> 1) & 1), z0 + (q >> 2));
+    float dx = W[GKW_DX], inv_dx = W[GKW_INV_DX];
+    vec3 v = vec3(0.0);
+    GMat3 bm = gm3_zero();
+    for (int kk = 0; kk < 3; kk++)
+        for (int jj = 0; jj < 3; jj++)
+            for (int ii = 0; ii < 3; ii++) {
+                vec3 vi;
+                if (inside) {
+                    int r = ((rel.z + kk) * 36 + (rel.y + jj) * 6 + (rel.x + ii)) * 3;
+                    vi = vec3(vsh[r], vsh[r + 1], vsh[r + 2]);
+                } else {
+                    int nx = bx + ii, ny = by + jj, nz = bz + kk;
+                    int q = ((nx >> 2) - x0) | (((ny >> 2) - y0) << 1) | (((nz >> 2) - z0) << 2);
+                    int s = slots[q];
+                    if (s < 0) continue;
+                    int local = (nx & 3) | ((ny & 3) << 2) | ((nz & 3) << 4);
+                    int base = (s * 64 + local) * 4;
+                    vi = vec3(intBitsToFloat(nodes[base + 1]), intBitsToFloat(nodes[base + 2]), intBitsToFloat(nodes[base + 3]));
+                }
+                float wgt = gk_w(wt, ii, jj, kk);
+                vec3 dpos = (vec3(float(ii), float(jj), float(kk)) - wt.fx) * dx;
+                v += vi * wgt;
+                bm = gm3_add(bm, gm3_outer(vi * wgt, dpos));
+            }
+    GMat3 c = gm3_scale(bm, 4.0 * inv_dx * inv_dx);
+    GKPV pv = gk_particle_project(0, x + v * pc.dt, v, pc.t);
+    vec3 xb = pv.x;
+    v = pv.v;
+    GMat3 f0 = mat_from(a2, a3, a4, 0);
+    GMat3 f = gm3_mul(gm3_add(gm3_identity(), gm3_scale(c, pc.dt)), f0);
+    GKPlastic r = gk_plasticity(gk_material(0), f, a1.w, pc.dt);
+    GMat3 tau = gm3_sym_from(r.u, r.tau_d);
+    PA[pb] = vec4(xb, a0.w);
+    PA[pb + 1u] = vec4(v, r.plastic);
+    PA[pb + 2u] = vec4(r.f.r0.x, r.f.r0.y, r.f.r0.z, r.f.r1.x);
+    PA[pb + 3u] = vec4(r.f.r1.y, r.f.r1.z, r.f.r2.x, r.f.r2.y);
+    PA[pb + 4u] = vec4(r.f.r2.z, c.r0.x, c.r0.y, c.r0.z);
+    PA[pb + 5u] = vec4(c.r1.x, c.r1.y, c.r1.z, c.r2.x);
+    PA[pb + 6u] = vec4(c.r2.y, c.r2.z, tau.r0.x, tau.r1.y);
+    PA[pb + 7u] = vec4(tau.r2.z, tau.r0.y, tau.r0.z, tau.r1.z);
+}
+
+void main() {
+    uint gid = gl_GlobalInvocationID.x;
+    uint lid = gl_LocalInvocationID.x;
+    if (PASS == 0) { // clear the hash (and the segments when sorting; the counters by thread 0)
+        if (gid <= uint(pc.hmask)) {
+            keys[gid] = GK_KEY_EMPTY;
+            slot_of[gid] = -1;
+        }
+        if (pc.sorting != 0 && gid < uint(pc.scap)) segs[gid] = uvec4(0u);
+        if (gid == 0u) ctr[0] = 0u;
+        return;
+    }
+    if (PASS == 2) {
+        if (gid == 0u) {
+            uint s = min(ctr[0], uint(pc.scap));
+            ctr[4] = s;
+            ctr[5] = 1u;
+            ctr[6] = 1u;
+        }
+        return;
+    }
+    if (PASS == 11) { // one workgroup: the starts of the segments, and their dispatch
+        uint n = min(ctr[0], uint(pc.scap));
+        uint chunk = (n + 63u) / 64u;
+        uint a = lid * chunk, b = min(a + chunk, n);
+        uint sum = 0u;
+        for (uint s = a; s < b; s++) sum += segs[s].x;
+        partial[lid] = sum;
+        barrier();
+        if (lid == 0u) {
+            uint run = 0u;
+            for (int k = 0; k < 64; k++) {
+                uint c = partial[k];
+                partial[k] = run;
+                run += c;
+            }
+            ctr[7] = n;
+            ctr[8] = 1u;
+            ctr[9] = 1u;
+            ctr[10] = run;
+        }
+        barrier();
+        uint run = partial[lid];
+        for (uint s = a; s < b; s++) {
+            segs[s].y = run;
+            run += segs[s].x;
+        }
+        return;
+    }
+    if (PASS == 13) { // P2G of one segment (block) of the sorted order
+        uint w = gl_WorkGroupID.x;
+        uvec4 sg = segs[w];
+        for (uint r = lid; r < 864u; r += 64u) acc[r] = 0;
+        int bx0 = int(sg.z & 2047u), by0 = int((sg.z >> 11u) & 2047u), bz0 = int(sg.z >> 22u);
+        if (lid < 8u) nslot[lid] = slot_find(bx0 + int(lid & 1u), by0 + int((lid >> 1u) & 1u), bz0 + int(lid >> 2u));
+        barrier();
+        ivec3 ro = ivec3(bx0, by0, bz0) * 4;
+        for (uint i = sg.y + lid; i < sg.y + sg.x; i += 64u) p2g_particle(order[i], true, ro);
+        barrier();
+        for (uint r = lid; r < 216u; r += 64u) {
+            int b = int(r) * 4;
+            int m = acc[b], px = acc[b + 1], py = acc[b + 2], pz = acc[b + 3];
+            if (m == 0 && px == 0 && py == 0 && pz == 0) continue;
+            int rx = int(r % 6u), ry = int((r / 6u) % 6u), rz = int(r / 36u);
+            int nx = ro.x + rx, ny = ro.y + ry, nz = ro.z + rz;
+            int q = ((nx >> 2) - bx0) | (((ny >> 2) - by0) << 1) | (((nz >> 2) - bz0) << 2);
+            global_add(nslot[q], nx, ny, nz, m, px, py, pz);
+        }
+        return;
+    }
+    if (PASS == 14) { // G2P of one segment: the velocities of its 6^3 nodes into shared memory, then its particles
+        uint w = gl_WorkGroupID.x;
+        uvec4 sg = segs[w];
+        int bx0 = int(sg.z & 2047u), by0 = int((sg.z >> 11u) & 2047u), bz0 = int(sg.z >> 22u);
+        if (lid < 8u) nslot[lid] = slot_find(bx0 + int(lid & 1u), by0 + int((lid >> 1u) & 1u), bz0 + int(lid >> 2u));
+        barrier();
+        ivec3 ro = ivec3(bx0, by0, bz0) * 4;
+        for (uint r = lid; r < 216u; r += 64u) {
+            int rx = int(r % 6u), ry = int((r / 6u) % 6u), rz = int(r / 36u);
+            int nx = ro.x + rx, ny = ro.y + ry, nz = ro.z + rz;
+            int s = nslot[((nx >> 2) - bx0) | (((ny >> 2) - by0) << 1) | (((nz >> 2) - bz0) << 2)];
+            vec3 vi = vec3(0.0);
+            if (s >= 0) {
+                int base = (s * 64 + ((nx & 3) | ((ny & 3) << 2) | ((nz & 3) << 4))) * 4;
+                vi = vec3(intBitsToFloat(nodes[base + 1]), intBitsToFloat(nodes[base + 2]), intBitsToFloat(nodes[base + 3]));
+            }
+            vsh[r * 3u] = vi.x;
+            vsh[r * 3u + 1u] = vi.y;
+            vsh[r * 3u + 2u] = vi.z;
+        }
+        barrier();
+        for (uint i = sg.y + lid; i < sg.y + sg.x; i += 64u) g2p_particle(order[i], true, ro);
+        return;
+    }
+    if (PASS == 3 || PASS == 5) { // one workgroup per block slot
+        uint s = gl_WorkGroupID.x;
+        uint n = lid;
+        int base = int((s * 64u + n) * 4u);
+        if (PASS == 3) {
+            nodes[base] = 0;
+            nodes[base + 1] = 0;
+            nodes[base + 2] = 0;
+            nodes[base + 3] = 0;
+            return;
+        }
+        int m = nodes[base];
+        if (m <= 0) {
+            nodes[base + 1] = 0;
+            nodes[base + 2] = 0;
+            nodes[base + 3] = 0;
+            return;
+        }
+        uint key = slot_key[s];
+        int bx = int(key & 2047u), by = int((key >> 11u) & 2047u), bz = int(key >> 22u);
+        int lx = int(n & 3u), ly = int((n >> 2u) & 3u), lz = int(n >> 4u);
+        float dx = W[GKW_DX];
+        vec3 pw = vec3(W[GKW_ORIGIN], W[GKW_ORIGIN + 1], W[GKW_ORIGIN + 2]) +
+                  vec3(float(bx * 4 + lx), float(by * 4 + ly), float(bz * 4 + lz)) * dx;
+        vec3 mom = vec3(float(nodes[base + 1]), float(nodes[base + 2]), float(nodes[base + 3])) / GK_FIX_P;
+        GKNode u = gk_node_update(0, mom, float(m) / GK_FIX_M, pw, pc.dt, pc.t);
+        vec3 v = u.v;
+        if (u.fb >= 0)
+            for (int q = 0; q < GK_FB_SUMS; q++) { // a 64-bit add from two 32-bit atomics (integers: any order, same sum)
+                int x = gk_fb_value(0, pw, float(m) / GK_FIX_M, u.dv, q);
+                if (x == 0) continue;
+                uint at = uint((u.fb * GK_FB_SUMS + q) * 2);
+                uint lo = uint(x);
+                uint old = atomicAdd(fbsum[at], lo);
+                uint carry = old + lo < old ? 1u : 0u;
+                atomicAdd(fbsum[at + 1u], uint(x < 0 ? -1 : 0) + carry);
+            }
+        nodes[base + 1] = floatBitsToInt(v.x);
+        nodes[base + 2] = floatBitsToInt(v.y);
+        nodes[base + 3] = floatBitsToInt(v.z);
+        return;
+    }
+    if (PASS == 7) {
+        if (gid < uint(pc.ncols)) {
+            coln[gid] = 0;
+            colvol[gid] = 0;
+            coltop[gid] = 0u;
+        }
+        if (gid < uint(pc.ntiles)) tspeed[gid] = 0u;
+        if (gid == 0u) {
+            ctr[2] = 0u;
+            ctr[3] = 0u;
+        }
+        return;
+    }
+    if (gid >= uint(pc.count)) return;
+    if (PASS == 12) { // scatter into block order (particles outside every block go after the sorted ones)
+        uvec2 k = pkey[gid];
+        uint idx = k.x == 0xFFFFFFFFu ? ctr[10] + atomicAdd(ctr[11], 1u) : segs[k.x].y + k.y;
+        order[idx] = gid;
+        return;
+    }
+    if (PASS == 4) {
+        p2g_particle(gid, false, ivec3(0));
+        return;
+    }
+    // G2P runs in block order (the nodes it reads stay in cache)
+    uint p = PASS == 6 ? order[gid] : gid;
+    uint pb = p * uint(NV);
+    vec4 a0 = PA[pb], a1 = PA[pb + 1u];
+    vec3 x = a0.xyz;
+    if (PASS == 1 || PASS == 10) {
+        vec3 xg = grid_pos(x);
+        int bx = int(floor(xg.x - 0.5)), by = int(floor(xg.y - 0.5)), bz = int(floor(xg.z - 0.5));
+        if (PASS == 10) { // the particle's segment: the block of its stencil's base
+            int s = slot_find(bx >> 2, by >> 2, bz >> 2);
+            if (s < 0) {
+                pkey[gid] = uvec2(0xFFFFFFFFu, 0u);
+                return;
+            }
+            uint rank = atomicAdd(segs[s].x, 1u);
+            segs[s].z = gk_block_key(bx >> 2, by >> 2, bz >> 2);
+            pkey[gid] = uvec2(uint(s), rank);
+            return;
+        }
+        int x0 = bx >> 2, x1 = (bx + 2) >> 2, y0 = by >> 2, y1 = (by + 2) >> 2, z0 = bz >> 2, z1 = (bz + 2) >> 2;
+        for (int zz = z0; zz <= z1; zz++)
+            for (int yy = y0; yy <= y1; yy++)
+                for (int xx = x0; xx <= x1; xx++) slot_insert(xx, yy, zz);
+        return;
+    }
+    if (PASS == 8 || PASS == 9) {
+        float cell = W[GKW_DX];
+        int nx = int(W[GKW_BED_NX]), ny = int(W[GKW_BED_NY]);
+        int ci = int(floor((x.x - W[GKW_BED_X0]) / cell)), cj = int(floor((x.y - W[GKW_BED_Y0]) / cell));
+        bool inside = ci >= 0 && cj >= 0 && ci < nx && cj < ny;
+        int tile = inside ? (cj / 8) * pc.tx + ci / 8 : 0;
+        if (PASS == 8) {
+            if (!inside) return;
+            int c = cj * nx + ci;
+            float mf = a0.w;
+            atomicAdd(coln[c], int(floor(mf * 4096.0 + 0.5)));
+            vec4 a2 = PA[pb + 2u], a3 = PA[pb + 3u], a4 = PA[pb + 4u];
+            GMat3 f = mat_from(a2, a3, a4, 0);
+            atomicAdd(colvol[c], int(floor(mf * gm3_det(f) * a1.w * 4096.0 + 0.5))); // its current volume
+            atomicMax(coltop[c], gk_ordered(x.z));
+            atomicMax(tspeed[tile], floatBitsToUint(length(a1.xyz)));
+            return;
+        }
+        // 9: keep it (to B) unless its tile settled or it left the terrain; the visible grains
+        bool keep = inside && x == x && x.z >= W[GKW_KILL_Z] && settle[tile] == 0u;
+        if (!keep) return;
+        if (pc.sorting != 0) { // compacting (something settled or a while passed): the kept ones go to B
+            uint w = atomicAdd(ctr[2], 1u);
+            uint ob = w * uint(NV);
+            for (int k = 0; k < NV; k++) PB[ob + uint(k)] = PA[pb + uint(k)];
+        }
+        if (pc.show == 2) return;
+        if (pc.show == 0) {
+            float u = (x.x - W[GKW_BED_X0]) / cell - 0.5, v = (x.y - W[GKW_BED_Y0]) / cell - 0.5;
+            int i0 = clamp(int(floor(u)), 0, nx - 1), j0 = clamp(int(floor(v)), 0, ny - 1);
+            int i1 = min(i0 + 1, nx - 1), j1 = min(j0 + 1, ny - 1);
+            float tu = clamp(u - floor(u), 0.0, 1.0), tv = clamp(v - floor(v), 0.0, 1.0);
+            float h = mix(mix(heights[j0 * nx + i0], heights[j0 * nx + i1], tu), mix(heights[j1 * nx + i0], heights[j1 * nx + i1], tu), tv);
+            if (x.z < h - 1.5 * 0.5 * cell && dot(a1.xyz, a1.xyz) < 0.01) return;
+        }
+        uint g = atomicAdd(ctr[3], 1u);
+        if (g < uint(pc.grain_cap)) grains[g] = vec4(x, pc.radius);
+        return;
+    }
+    // 6: G2P straight from the grid (the block pass 14 is the usual one)
+    g2p_particle(p, false, ivec3(0));
+}

@@ -1,0 +1,8 @@
+{
+  "id": "exemplo_chao",
+  "name": "Exemplo: assentar no chão",
+  "version": "1.0",
+  "author": "Tlender",
+  "description": "Extensão de exemplo: um painel e um item de menu que põem os objetos selecionados em Z = altura. Copie a pasta para fazer a sua.",
+  "main": "main.py"
+}

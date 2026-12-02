@@ -1,0 +1,52 @@
+#version 450
+// One pass of texgen's box blur (texgen_filters.c tg_blur_image: 3 boxes of radius r along the rows and the columns,
+// wrapping at the edges) for the Texture Graph on the GPU (src/texgraph_gpu.c). A thread makes SEG outputs of one row
+// (or column): the window's sum once, then slid one pixel at a time (the CPU's running sum, in floats here).
+layout(local_size_x = 64) in;
+
+layout(std430, binding = 0) readonly buffer In0 { float src[]; };
+layout(std430, binding = 1) writeonly buffer Out { float dst[]; };
+
+layout(push_constant) uniform PC {
+    int W, H, ch;
+    int r;       // radius (>= 1)
+    int cols;    // 0 along the rows, 1 along the columns
+    int konst;   // 1: the input is the constant k
+    int pad0, pad1;
+    vec4 k;
+} pc;
+
+#define SEG 32
+
+int wrapi(int i, int n) {
+    if (i >= 0 && i < n) return i;
+    int q = i - (i / n) * n;
+    return q < 0 ? q + n : q;
+}
+float rd(int x, int y, int c) { return pc.konst != 0 ? pc.k[c] : src[(y * pc.W + x) * pc.ch + c]; }
+
+void main() {
+    int W = pc.W, H = pc.H, r = pc.r;
+    int len = pc.cols != 0 ? H : W, lines = pc.cols != 0 ? W : H;
+    int nseg = (len + SEG - 1) / SEG;
+    int i = int(gl_GlobalInvocationID.x);
+    if (i >= lines * nseg) return;
+    // neighbor threads: along the columns neighbor columns (coalesced reads); along the rows neighbor segments of one row
+    // (neighbor rows are 4 W bytes apart, a power of two: their reads fight over the same cache sets)
+    int line = pc.cols != 0 ? i % lines : i / nseg, seg = pc.cols != 0 ? i / lines : i % nseg;
+    int p0 = seg * SEG, p1 = min(p0 + SEG, len);
+    float inv = 1.0 / float(2 * r + 1);
+    for (int c = 0; c < pc.ch; c++) {
+        float s = 0.0;
+        for (int k = -r; k <= r; k++) {
+            int q = wrapi(p0 + k, len);
+            s += pc.cols != 0 ? rd(line, q, c) : rd(q, line, c);
+        }
+        for (int p = p0; p < p1; p++) {
+            int o = pc.cols != 0 ? (p * W + line) : (line * W + p);
+            dst[o * pc.ch + c] = s * inv;
+            int qa = wrapi(p + r + 1, len), qs = wrapi(p - r, len);
+            s += pc.cols != 0 ? rd(line, qa, c) - rd(line, qs, c) : rd(qa, line, c) - rd(qs, line, c);
+        }
+    }
+}

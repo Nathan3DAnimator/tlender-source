@@ -1,0 +1,921 @@
+#version 450
+// The liquid solver's passes on the GPU, one pipeline per pass (the specialization constant MODE); src/liquid_gpu.c
+// records them in the order of src/liquid_solver.c's substep, which does the same on the CPU.
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 256) in;
+layout(constant_id = 0) const int MODE = 0;
+layout(constant_id = 1) const int ACTIVE = 0; // the thread -> node of the active blocks (act_node)
+
+#include "liquid_common.glsl"
+
+#define M_CLEAR_COUNT 0
+#define M_KEY 1
+#define M_COPY_COUNT 2
+#define M_SCATTER 3
+#define M_CELLSORT 4
+#define M_PERMUTE 5
+#define M_CLEAR_ACC 6
+#define M_NORMALIZE 7
+#define M_CLASSIFY 8
+#define M_PHI 9
+#define M_MARK_VALID 10
+#define M_EXTRAP 11
+#define M_COPY_UO 12
+#define M_FORCES_BC 13
+#define M_VISC_COPY 14
+#define M_VISC 15
+#define M_ASSEMBLE 16
+#define M_MATVEC 17
+#define M_CG_ALPHA 18
+#define M_CG_UPDATE 19
+#define M_CG_CHECK 20
+#define M_CG_BETA 21
+#define M_CG_DIR 22
+#define M_CG_INIT 23
+#define M_MG_GS 24
+#define M_MG_RESID 25
+#define M_MG_RESTRICT 26
+#define M_MG_PROLONG 27
+#define M_MG_TYPES 28
+#define M_MG_DIAG 29
+#define M_MG_ZERO 30
+#define M_PROJECT 31
+#define M_G2P 32
+#define M_ADVECT 33
+#define M_RECOUNT 34
+#define M_EMIT_FLAG 35
+#define M_EMIT 36
+#define M_EMIT_FINAL 37
+#define M_DISPLAY 38
+#define M_COPY_D 39
+#define M_BLOCK_FLAG 40
+#define M_BLOCK_DILATE 41
+#define M_BLOCK_LIST 42
+
+
+bool converged() { return g_scr[SCR_CONV] != 0u; }
+
+// --- multigrid level access: level 0 is the grid (its types, diag and the CG's z / r); coarser levels in g_mgf / g_mgt
+// misc.y = level; the level table (dims, offsets) in g_scr from SCR_SUMS - 64: 8 uints per level
+#define MGT_BASE (SCR_SUMS - 64)
+ivec3 lvl_dims(int l) { return ivec3(int(g_scr[MGT_BASE + 8 * l + 0]), int(g_scr[MGT_BASE + 8 * l + 1]), int(g_scr[MGT_BASE + 8 * l + 2])); }
+uint lvl_off(int l) { return g_scr[MGT_BASE + 8 * l + 3]; } // float offset of x (b, r, d follow by n)
+uint lvl_n(int l) { return g_scr[MGT_BASE + 8 * l + 4]; }
+uint lvl_toff(int l) { return g_scr[MGT_BASE + 8 * l + 5]; }
+uint lidx(int l, ivec3 c) {
+    if (l == 0) return nidx(c.x, c.y, c.z);
+    ivec3 d = lvl_dims(l);
+    return uint(c.x) + uint(d.x) * (uint(c.y) + uint(d.y) * uint(c.z));
+}
+uint ltype(int l, uint id) { return l == 0 ? ctype(id) : g_mgt[lvl_toff(l) + id]; }
+float lx(int l, uint id) { return l == 0 ? pcg(PCG_Z, id) : g_mgf[lvl_off(l) + id]; }
+void set_lx(int l, uint id, float v) {
+    if (l == 0) set_pcg(PCG_Z, id, v);
+    else g_mgf[lvl_off(l) + id] = v;
+}
+float lb(int l, uint id) { return l == 0 ? pcg(PCG_R, id) : g_mgf[lvl_off(l) + lvl_n(l) + id]; }
+float lr(int l, uint id) { return l == 0 ? g_acc[id].x : g_mgf[lvl_off(l) + 2u * lvl_n(l) + id]; } // level 0's r: acc.x
+void set_lr(int l, uint id, float v) {
+    if (l == 0) g_acc[id].x = v;
+    else g_mgf[lvl_off(l) + 2u * lvl_n(l) + id] = v;
+}
+float ld(int l, uint id) { return l == 0 ? pcg(PCG_DIAG, id) : g_mgf[lvl_off(l) + 3u * lvl_n(l) + id]; }
+
+// --- face helpers ------------------------------------------------------------------------------------------------
+uint ghost_type(int i, int j, int k) {
+    uint b = uint(pc.real.w);
+    if (i < 1) return (b & 1u) != 0u ? LQC_SOLID : LQC_AIR;
+    if (i > pc.real.x) return (b & 2u) != 0u ? LQC_SOLID : LQC_AIR;
+    if (j < 1) return (b & 4u) != 0u ? LQC_SOLID : LQC_AIR;
+    if (j > pc.real.y) return (b & 8u) != 0u ? LQC_SOLID : LQC_AIR;
+    if (k < 1) return (b & 16u) != 0u ? LQC_SOLID : LQC_AIR;
+    return (b & 32u) != 0u ? LQC_SOLID : LQC_AIR;
+}
+// the types of the two cells of node c's a-face (outside the grid: solid)
+uvec2 face_types(ivec3 c, int a) {
+    ivec3 l = c;
+    l[a] -= 1;
+    uint tl = (l.x >= 0 && l.y >= 0 && l.z >= 0) ? ctype(nidx(l.x, l.y, l.z)) : LQC_SOLID;
+    uint th = (c.x < NX && c.y < NY && c.z < NZ) ? ctype(nidx(c.x, c.y, c.z)) : LQC_SOLID;
+    return uvec2(tl, th);
+}
+
+// trilinear sample of a face component (a) of g_u (src 0) or g_uo (src 1) at a grid position (cells)
+float sample_face(int src, int a, vec3 gp, out vec3 grad) {
+    vec3 o = gp - vec3(a == 0 ? 0.0 : 0.5, a == 1 ? 0.0 : 0.5, a == 2 ? 0.0 : 0.5);
+    ivec3 lim = ivec3(SX - 2, SY - 2, pc.str.z / (SX * SY) - 2);
+    ivec3 b = ivec3(floor(o));
+    vec3 t;
+    [[unroll]] for (int d = 0; d < 3; d++) {
+        if (b[d] < 0) { b[d] = 0; o[d] = 0.0; }
+        if (b[d] > lim[d]) { b[d] = lim[d]; o[d] = float(lim[d]) + 1.0; }
+        t[d] = o[d] - float(b[d]);
+    }
+    float v = 0.0;
+    grad = vec3(0.0);
+    [[unroll]] for (int q = 0; q < 8; q++) {
+        int dx = q & 1, dy = (q >> 1) & 1, dz = q >> 2;
+        float wx = dx != 0 ? t.x : 1.0 - t.x, wy = dy != 0 ? t.y : 1.0 - t.y, wz = dz != 0 ? t.z : 1.0 - t.z;
+        uint id = nidx(b.x + dx, b.y + dy, b.z + dz);
+        float val = src == 0 ? g_u[id][a] : g_uo[id][a];
+        v += wx * wy * wz * val;
+        grad += vec3((dx != 0 ? 1.0 : -1.0) * wy * wz, wx * (dy != 0 ? 1.0 : -1.0) * wz, wx * wy * (dz != 0 ? 1.0 : -1.0)) * val;
+    }
+    return v;
+}
+
+float sample_cell_sphi(vec3 gp) {
+    vec3 o = gp - 0.5;
+    ivec3 lim = ivec3(NX - 2, NY - 2, NZ - 2);
+    ivec3 b = ivec3(floor(o));
+    vec3 t;
+    [[unroll]] for (int d = 0; d < 3; d++) {
+        if (b[d] < 0) { b[d] = 0; o[d] = 0.0; }
+        if (b[d] > lim[d]) { b[d] = lim[d]; o[d] = float(lim[d]) + 1.0; }
+        t[d] = o[d] - float(b[d]);
+    }
+    float v = 0.0;
+    [[unroll]] for (int q = 0; q < 8; q++) {
+        int dx = q & 1, dy = (q >> 1) & 1, dz = q >> 2;
+        v += (dx != 0 ? t.x : 1.0 - t.x) * (dy != 0 ? t.y : 1.0 - t.y) * (dz != 0 ? t.z : 1.0 - t.z) * g_sphi[nidx(b.x + dx, b.y + dy, b.z + dz)];
+    }
+    return v;
+}
+
+vec3 grid_vel(vec3 x) {
+    vec3 gp = (x - pc.oh.xyz) / HH, gr;
+    return vec3(sample_face(0, 0, gp, gr), sample_face(0, 1, gp, gr), sample_face(0, 2, gp, gr));
+}
+
+float solid_dist(vec3 x) {
+    float d = sample_cell_sphi((x - pc.oh.xyz) / HH);
+    vec3 lo = pc.oh.xyz + vec3(HH), hi = lo + vec3(pc.real.xyz) * HH;
+    uint b = uint(pc.real.w);
+    [[unroll]] for (int a = 0; a < 3; a++) {
+        if ((b & (1u << (2 * a))) != 0u) d = min(d, x[a] - lo[a]);
+        if ((b & (2u << (2 * a))) != 0u) d = min(d, hi[a] - x[a]);
+    }
+    return d;
+}
+
+float face_theta(uint fluid, uint air) {
+    float pf = g_phi[fluid], pa = g_phi[air];
+    if (pf < 0.0 && pa > 0.0) return clamp(pf / (pf - pa), 0.5, 1.0);
+    return 1.0;
+}
+
+float curvature(int i, int j, int k) {
+    if (i < 1 || j < 1 || k < 1 || i >= NX - 1 || j >= NY - 1 || k >= NZ - 1) return 0.0;
+    float h = HH;
+#define P(a, b, c) g_phi[nidx(a, b, c)]
+    float px = (P(i + 1, j, k) - P(i - 1, j, k)) / (2.0 * h), py = (P(i, j + 1, k) - P(i, j - 1, k)) / (2.0 * h);
+    float pz = (P(i, j, k + 1) - P(i, j, k - 1)) / (2.0 * h);
+    float pxx = (P(i + 1, j, k) - 2.0 * P(i, j, k) + P(i - 1, j, k)) / (h * h);
+    float pyy = (P(i, j + 1, k) - 2.0 * P(i, j, k) + P(i, j - 1, k)) / (h * h);
+    float pzz = (P(i, j, k + 1) - 2.0 * P(i, j, k) + P(i, j, k - 1)) / (h * h);
+    float pxy = (P(i + 1, j + 1, k) - P(i + 1, j - 1, k) - P(i - 1, j + 1, k) + P(i - 1, j - 1, k)) / (4.0 * h * h);
+    float pxz = (P(i + 1, j, k + 1) - P(i + 1, j, k - 1) - P(i - 1, j, k + 1) + P(i - 1, j, k - 1)) / (4.0 * h * h);
+    float pyz = (P(i, j + 1, k + 1) - P(i, j + 1, k - 1) - P(i, j - 1, k + 1) + P(i, j - 1, k - 1)) / (4.0 * h * h);
+#undef P
+    float g2 = px * px + py * py + pz * pz;
+    if (g2 < 1e-12) return 0.0;
+    float kap = (pxx * (py * py + pz * pz) + pyy * (px * px + pz * pz) + pzz * (px * px + py * py) - 2.0 * px * py * pxy -
+                 2.0 * px * pz * pxz - 2.0 * py * pz * pyz) / (g2 * sqrt(g2));
+    return clamp(kap, -1.0 / h, 1.0 / h);
+}
+
+const ivec3 NB[6] = ivec3[6](ivec3(-1, 0, 0), ivec3(1, 0, 0), ivec3(0, -1, 0), ivec3(0, 1, 0), ivec3(0, 0, -1), ivec3(0, 0, 1));
+
+void main() {
+    uint id;
+    if (ACTIVE != 0) {
+        id = MODE == M_MG_GS ? act_node_color(pc.misc.x) : act_node();
+        if (id == 0xFFFFFFFFu) return;
+    } else id = gid();
+    // --- sort -----------------------------------------------------------------------------------------------------
+    if (MODE == M_CLEAR_COUNT) {
+        if (id < uint(NCELLS)) g_count[id] = 0u;
+
+    } else if (MODE == M_KEY) {
+        uint n = g_scr[SCR_COUNT];
+        if (id >= n) return;
+        if (g_vel[id].w < 0.0) {
+            g_key[id] = 0xFFFFFFFFu;
+            return;
+        }
+        ivec3 c = cell_of(g_pos[id].xyz);
+        uint key = cell_key(c.x, c.y, c.z);
+        g_key[id] = key;
+        atomicAdd(g_count[key], 1u);
+    } else if (MODE == M_COPY_COUNT) {
+        if (id < uint(NCELLS)) {
+            g_cstart[id] = g_count[id];
+            g_count[id] = 0u;
+        }
+    } else if (MODE == M_SCATTER) {
+        uint n = g_scr[SCR_COUNT];
+        if (id >= n) return;
+        uint key = g_key[id];
+        if (key == 0xFFFFFFFFu) return;
+        uint slot = g_cstart[key] + atomicAdd(g_count[key], 1u);
+        g_key[uint(CAP) + slot] = id;
+    } else if (MODE == M_CELLSORT) {
+        if (id >= uint(NCELLS)) return;
+        uint a = g_cstart[id], b = g_cstart[id + 1u];
+        for (uint x = a + 1u; x < b; x++) {
+            uint v = g_key[uint(CAP) + x];
+            uint vid = floatBitsToUint(g_pos[v].w);
+            int y = int(x) - 1;
+            while (y >= int(a)) {
+                uint o = g_key[uint(CAP) + uint(y)];
+                if (floatBitsToUint(g_pos[o].w) <= vid) break;
+                g_key[uint(CAP) + uint(y + 1)] = o;
+                y--;
+            }
+            g_key[uint(CAP) + uint(y + 1)] = v;
+        }
+    } else if (MODE == M_PERMUTE) {
+        uint total = g_cstart[uint(NCELLS)];
+        if (id == 0u) g_scr[SCR_COUNT] = total;
+        if (id >= total) return;
+        uint p = g_key[uint(CAP) + id];
+        g_pos2[id] = g_pos[p];
+        g_vel2[id] = g_vel[p];
+        g_c2[3u * id + 0u] = g_c[3u * p + 0u];
+        g_c2[3u * id + 1u] = g_c[3u * p + 1u];
+        g_c2[3u * id + 2u] = g_c[3u * p + 2u];
+    }
+    // --- grid -----------------------------------------------------------------------------------------------------
+    else if (MODE == M_CLEAR_ACC) {
+        if (id < uint(NN)) {
+            g_acc[id] = vec4(0.0);
+            g_acc[uint(NN) + id] = vec4(0.0);
+        }
+    } else if (MODE == M_NORMALIZE) {
+        if (id >= uint(NN)) return;
+        vec3 m = g_acc[id].xyz, w = g_acc[uint(NN) + id].xyz;
+        g_u[id] = vec4(w.x > 1e-9 ? m.x / w.x : 0.0, w.y > 1e-9 ? m.y / w.y : 0.0, w.z > 1e-9 ? m.z / w.z : 0.0, 0.0);
+    } else if (MODE == M_CLASSIFY) {
+        if (id >= uint(NN)) return;
+        ivec3 c = nijk(id);
+        uint t;
+        bool real = c.x >= 1 && c.y >= 1 && c.z >= 1 && c.x <= pc.real.x && c.y <= pc.real.y && c.z <= pc.real.z;
+        float v = pc.par.y;
+        if (c.x >= NX || c.y >= NY || c.z >= NZ) t = LQC_SOLID;
+        else if (!real) t = ghost_type(c.x, c.y, c.z);
+        else if ((g_src[id] & 1u) != 0u) t = LQC_SOLID;
+        else {
+            uint key = cell_key(c.x, c.y, c.z);
+            uint a = g_cstart[key], b = g_cstart[key + 1u];
+            t = b > a ? LQC_FLUID : LQC_AIR;
+            if (b > a) {
+                // fixed point: the particles of a cell come in any order (the sort doesn't order a cell)
+                uint sum = 0u;
+                for (uint p = a; p < b; p++) sum += uint(round(clamp(g_vel[p].w, 0.0, 100.0) * 4096.0));
+                v = float(sum) / 4096.0 / float(b - a);
+            }
+        }
+        g_cell[id] = t;
+        set_pcg(PCG_VISC, id, v);
+    } else if (MODE == M_PHI) {
+        if (id >= uint(NN)) return;
+        ivec3 c = nijk(id);
+        if (c.x >= NX || c.y >= NY || c.z >= NZ) return;
+        float h = HH, R = 1.4 * h * max(pc.par2.z, 0.25), R2 = R * R, r = 0.246 * R;
+        // only next to the free surface (the fractions read the liquid / air pairs; with surface tension the curvature
+        // reads one more ring): deep liquid -r, far air 3 h
+        {
+            bool fl = ctype(id) == LQC_FLUID, other = false;
+            int reach = pc.par2.x > 0.0 ? 1 : 0;
+            for (int dk = -1; dk <= 1 && !other; dk++)
+                for (int dj = -1; dj <= 1 && !other; dj++)
+                    for (int di = -1; di <= 1; di++) {
+                        if (reach == 0 && abs(di) + abs(dj) + abs(dk) != 1) continue;
+                        ivec3 q = c + ivec3(di, dj, dk);
+                        if (q.x < 0 || q.y < 0 || q.z < 0 || q.x >= NX || q.y >= NY || q.z >= NZ) continue;
+                        uint tq = ctype(nidx(q.x, q.y, q.z));
+                        if (tq != LQC_SOLID && (tq == LQC_FLUID) != fl) {
+                            other = true;
+                            break;
+                        }
+                    }
+            if (!other) {
+                g_phi[id] = fl ? -r : 3.0 * h;
+                return;
+            }
+        }
+        vec3 cc = pc.oh.xyz + (vec3(c) + 0.5) * h;
+        // fixed point sums (any order): w and w * d / R, 2^16
+        int ws = 0;
+        ivec3 sp = ivec3(0);
+        for (int dk = -1; dk <= 1; dk++)
+            for (int dj = -1; dj <= 1; dj++)
+                for (int di = -1; di <= 1; di++) {
+                    ivec3 q = c + ivec3(di, dj, dk);
+                    if (q.x < 0 || q.y < 0 || q.z < 0 || q.x >= NX || q.y >= NY || q.z >= NZ) continue;
+                    uint key = cell_key(q.x, q.y, q.z);
+                    for (uint p = g_cstart[key]; p < g_cstart[key + 1u]; p++) {
+                        vec3 d = g_pos[p].xyz - cc;
+                        float d2 = dot(d, d);
+                        if (d2 >= R2) continue;
+                        float t = 1.0 - d2 / R2, w = t * t * t;
+                        ws += int(round(w * 65536.0));
+                        sp += ivec3(round(w * d / R * 65536.0));
+                    }
+                }
+        g_phi[id] = ws <= 0 ? 3.0 * h : length(vec3(sp) / float(ws)) * R - r;
+    } else if (MODE == M_MARK_VALID) {
+        if (id >= uint(NN)) return;
+        ivec3 c = nijk(id);
+        uint bits = 0u;
+        [[unroll]] for (int a = 0; a < 3; a++) {
+            uvec2 t = face_types(c, a);
+            bool solid = t.x == LQC_SOLID || t.y == LQC_SOLID;
+            if (solid || t.x == LQC_FLUID || t.y == LQC_FLUID) bits |= 1u << (4 + a);
+        }
+        g_cell[id] = (g_cell[id] & ~0x770u) | bits;
+    } else if (MODE == M_EXTRAP) {
+        // misc.x: 0 extrapolates g_u, 2 both g_u and g_uo (the same marks); misc.y: 0 reads marks A (bits 4-6) writes
+        // B (8-10), 1 the reverse
+        if (id >= uint(NN)) return;
+        ivec3 c = nijk(id);
+        int ins = pc.misc.y == 0 ? 4 : 8, outs = pc.misc.y == 0 ? 8 : 4;
+        bool both = pc.misc.x == 2;
+        uint cell = g_cell[id];
+        uint outbits = 0u;
+        vec4 u = g_u[id], uo = both ? g_uo[id] : vec4(0.0);
+        bool wrote = false;
+        [[unroll]] for (int a = 0; a < 3; a++) {
+            if ((cell & (1u << (ins + a))) != 0u) {
+                outbits |= 1u << (outs + a);
+                continue;
+            }
+            float sum = 0.0, sumo = 0.0;
+            int n = 0;
+            [[unroll]] for (int q = 0; q < 6; q++) {
+                ivec3 o = c + NB[q];
+                if (o.x < 0 || o.y < 0 || o.z < 0 || o.x >= SX || o.y >= SY || o.z >= pc.str.z / (SX * SY)) continue;
+                uint nb = nidx(o.x, o.y, o.z);
+                if ((g_cell[nb] & (1u << (ins + a))) != 0u) {
+                    sum += g_u[nb][a];
+                    if (both) sumo += g_uo[nb][a];
+                    n++;
+                }
+            }
+            if (n > 0) {
+                u[a] = sum / float(n);
+                uo[a] = sumo / float(n);
+                outbits |= 1u << (outs + a);
+                wrote = true;
+            }
+        }
+        // only this node's own components are written: readers of this pass read the faces marked in `ins`, which
+        // nobody writes here
+        if (wrote) {
+            g_u[id] = u;
+            if (both) g_uo[id] = uo;
+        }
+        // the out marks (the other bits of the word are this node's only)
+        g_cell[id] = (cell & ~(7u << outs)) | outbits;
+    } else if (MODE == M_COPY_UO) {
+        if (id < uint(NN)) g_uo[id] = g_u[id];
+    } else if (MODE == M_FORCES_BC) {
+        if (id >= uint(NN)) return;
+        ivec3 c = nijk(id);
+        vec4 u = g_u[id];
+        [[unroll]] for (int a = 0; a < 3; a++) {
+            uvec2 t = face_types(c, a);
+            if (t.x == LQC_SOLID || t.y == LQC_SOLID) u[a] = g_svel[id][a];
+            else if (t.x == LQC_FLUID || t.y == LQC_FLUID) {
+                u[a] += (pc.gdt[a] + g_svel[id][a]) * pc.gdt.w; // + the force fields
+                // next to a sticky effector (svel.w: its adhesion; fvel.xyz with w = 1: its velocity): the liquid clings
+                // and goes along with it (src/liquid_solver.c's forces_bc_slice, LQ_ADH_*)
+                ivec3 l = c;
+                l[a] -= 1;
+                uint lo = nidx(l.x, l.y, l.z);
+                float al = g_svel[lo].w, ah = g_svel[id].w;
+                uint ci = al >= ah ? lo : id;
+                float adh = max(al, ah);
+                if (adh > 0.0) {
+                    vec4 fv = g_fvel[ci];
+                    float vs = fv.w > 0.5 ? fv[a] : 0.0;
+                    u[a] = vs + (u[a] - vs) * exp(-adh * 30.0 * pc.gdt.w);
+                    float na = clamp((g_sphi[id] - g_sphi[lo]) / HH, -1.0, 1.0);
+                    u[a] -= na * adh * 15.0 * pc.gdt.w;
+                }
+            }
+        }
+        g_u[id] = u;
+    } else if (MODE == M_VISC_COPY) {
+        if (id < uint(NN)) g_acc[id] = g_u[id];
+    } else if (MODE == M_VISC) {
+        if (id >= uint(NN)) return;
+        ivec3 c = nijk(id);
+        if (((c.x + c.y + c.z) & 1) != pc.misc.x) return;
+        float k0 = pc.gdt.w / (HH * HH);
+        vec4 u = g_u[id];
+        [[unroll]] for (int a = 0; a < 3; a++) {
+            uvec2 t = face_types(c, a);
+            if (t.x != LQC_FLUID || t.y != LQC_FLUID) continue;
+            ivec3 l = c;
+            l[a] -= 1;
+            float nu = 0.5 * (pcg(PCG_VISC, nidx(l.x, l.y, l.z)) + pcg(PCG_VISC, id));
+            float alpha = nu * k0;
+            if (alpha <= 0.0) continue;
+            float sum = 0.0;
+            [[unroll]] for (int q = 0; q < 6; q++) {
+                ivec3 o = c + NB[q];
+                if (o.x < 0 || o.y < 0 || o.z < 0 || o.x >= SX || o.y >= SY || o.z >= pc.str.z / (SX * SY)) sum += u[a];
+                else sum += g_u[nidx(o.x, o.y, o.z)][a];
+            }
+            float target = (g_acc[id][a] + alpha * sum) / (1.0 + 6.0 * alpha);
+            u[a] += 1.5 * (target - u[a]);
+        }
+        g_u[id] = u;
+    }
+    // --- pressure -----------------------------------------------------------------------------------------------------
+    else if (MODE == M_ASSEMBLE) {
+        if (id >= uint(NN)) return;
+        ivec3 c = nijk(id);
+        set_pcg(PCG_P, id, 0.0);
+        set_pcg(PCG_Z, id, 0.0);
+        vec4 th = vec4(1.0);
+        if (c.x >= NX || c.y >= NY || c.z >= NZ || ctype(id) != LQC_FLUID) {
+            set_pcg(PCG_DIAG, id, 0.0);
+            set_pcg(PCG_RHS, id, 0.0);
+            set_pcg(PCG_R, id, 0.0);
+            // a fluid neighbour below writes this node's lower faces' theta: leave them
+            return;
+        }
+        float h = HH, diag = 0.0, rhs = 0.0, div = 0.0;
+        int full = 0;
+        float sigma = pc.par2.x;
+        [[unroll]] for (int q = 0; q < 6; q++) {
+            ivec3 o = c + NB[q];
+            uint nb = nidx(o.x, o.y, o.z);
+            int axis = q >> 1;
+            ivec3 fc = c + ivec3(q == 1 ? 1 : 0, q == 3 ? 1 : 0, q == 5 ? 1 : 0);
+            uint f = nidx(fc.x, fc.y, fc.z);
+            float sgn = (q & 1) != 0 ? 1.0 : -1.0;
+            div += sgn * g_u[f][axis];
+            uint t = ctype(nb);
+            if (t == LQC_SOLID) continue;
+            if (t == LQC_FLUID) {
+                diag += 1.0;
+                full++;
+            } else {
+                float tt = face_theta(id, nb);
+                g_theta[f][axis] = tt;
+                diag += 1.0 / tt;
+                if (sigma > 0.0) {
+                    float kap = (1.0 - tt) * curvature(c.x, c.y, c.z) + tt * curvature(o.x, o.y, o.z);
+                    rhs += sigma * kap / tt;
+                }
+            }
+        }
+        rhs += -h * div;
+        float ppc = pc.par2.y;
+        uint key = cell_key(c.x, c.y, c.z);
+        float dens = float(g_cstart[key + 1u] - g_cstart[key]) / ppc;
+        float target = 0.0;
+        if (dens > 1.0) target = pc.par.z * 30.0 * min(dens - 1.0, 1.0); // LQ_DENSITY_RATE
+        else if (full == 6 && pc.par.w > 0.0) target = -pc.par.w * 30.0 * (1.0 - dens);
+        rhs += h * h * target;
+        set_pcg(PCG_DIAG, id, diag + 1e-6);
+        set_pcg(PCG_RHS, id, rhs);
+        set_pcg(PCG_R, id, rhs);
+    } else if (MODE == M_MATVEC) {
+        // Q = A D
+        if (converged() || id >= uint(NN)) return;
+        if (ctype(id) != LQC_FLUID) {
+            set_pcg(PCG_Q, id, 0.0);
+            return;
+        }
+        ivec3 c = nijk(id);
+        float v = pcg(PCG_DIAG, id) * pcg(PCG_D, id);
+        [[unroll]] for (int q = 0; q < 6; q++) {
+            ivec3 o = c + NB[q];
+            uint nb = nidx(o.x, o.y, o.z);
+            if (ctype(nb) == LQC_FLUID) v -= pcg(PCG_D, nb);
+        }
+        set_pcg(PCG_Q, id, v);
+    } else if (MODE == M_CG_INIT) {
+        // after rz = r.z and rr = r.r of the first precondition: bnorm, tolerance
+        if (id != 0u) return;
+        float rr = scalf(PCGS_RR);
+        set_scalf(PCGS_BNORM, sqrt(rr));
+        g_scr[SCR_CONV] = rr < 1e-24 ? 1u : 0u;
+        g_scr[SCR_ITER] = 0u;
+    } else if (MODE == M_CG_ALPHA) {
+        if (id != 0u || converged()) return;
+        float dq = scalf(PCGS_DQ);
+        set_scalf(PCGS_ALPHA, abs(dq) < 1e-30 ? 0.0 : scalf(PCGS_RZ) / dq);
+        if (abs(dq) < 1e-30) g_scr[SCR_CONV] = 1u;
+    } else if (MODE == M_CG_UPDATE) {
+        if (converged() || id >= uint(NN) || ctype(id) != LQC_FLUID) return;
+        float al = scalf(PCGS_ALPHA);
+        set_pcg(PCG_P, id, pcg(PCG_P, id) + al * pcg(PCG_D, id));
+        set_pcg(PCG_R, id, pcg(PCG_R, id) - al * pcg(PCG_Q, id));
+    } else if (MODE == M_CG_CHECK) {
+        if (id != 0u || converged()) return;
+        g_scr[SCR_ITER] += 1u;
+        float res = sqrt(scalf(PCGS_RR)) / max(scalf(PCGS_BNORM), 1e-30);
+        set_scalf(PCGS_TOL + 1, res);
+        if (res < scalf(PCGS_TOL) || g_scr[SCR_ITER] >= uint(pc.misc.w)) g_scr[SCR_CONV] = 1u;
+    } else if (MODE == M_CG_BETA) {
+        if (id != 0u || converged()) return;
+        float rz = scalf(PCGS_RZ), rn = scalf(PCGS_RZNEW);
+        set_scalf(PCGS_BETA, abs(rz) < 1e-30 ? 0.0 : rn / rz);
+        set_scalf(PCGS_RZ, rn);
+    } else if (MODE == M_CG_DIR) {
+        if (converged() || id >= uint(NN) || ctype(id) != LQC_FLUID) return;
+        set_pcg(PCG_D, id, pcg(PCG_Z, id) + scalf(PCGS_BETA) * pcg(PCG_D, id));
+    } else if (MODE == M_COPY_D) {
+        if (id >= uint(NN)) return;
+        set_pcg(PCG_D, id, pcg(PCG_Z, id));
+    }
+    // --- multigrid ----------------------------------------------------------------------------------------------------
+    else if (MODE == M_MG_ZERO) {
+        int l = pc.misc.y;
+        if (converged() || id >= (l == 0 ? uint(NN) : lvl_n(l))) return;
+        set_lx(l, id, 0.0);
+    } else if (MODE == M_MG_GS) {
+        int l = pc.misc.y;
+        if (converged()) return;
+        ivec3 d = l == 0 ? ivec3(NX, NY, NZ) : lvl_dims(l);
+        int i, j, k;
+        if (ACTIVE != 0) { // level 0 on the active blocks: the cells of the colour
+            ivec3 c3 = nijk(id);
+            if (((c3.x + c3.y + c3.z) & 1) != pc.misc.x) return;
+            i = c3.x, j = c3.y, k = c3.z;
+        } else {
+            // thread -> a cell of the colour: x = 2 t + parity
+            int hx = (d.x + 1) / 2;
+            int t = int(id);
+            j = (t / hx) % d.y, k = t / (hx * d.y);
+            if (k >= d.z) return;
+            i = 2 * (t % hx) + ((j + k + pc.misc.x) & 1);
+            if (i >= d.x) return;
+        }
+        uint c = lidx(l, ivec3(i, j, k));
+        if (ltype(l, c) != LQC_FLUID) return;
+        float sum = lb(l, c);
+        [[unroll]] for (int q = 0; q < 6; q++) {
+            ivec3 o = ivec3(i, j, k) + NB[q];
+            if (o.x < 0 || o.y < 0 || o.z < 0 || o.x >= d.x || o.y >= d.y || o.z >= d.z) continue;
+            uint nb = lidx(l, o);
+            if (ltype(l, nb) == LQC_FLUID) sum += lx(l, nb);
+        }
+        set_lx(l, c, sum / ld(l, c));
+    } else if (MODE == M_MG_RESID) {
+        int l = pc.misc.y;
+        if (converged()) return;
+        ivec3 d = l == 0 ? ivec3(NX, NY, NZ) : lvl_dims(l);
+        int t = int(id);
+        ivec3 c3 = ACTIVE != 0 ? nijk(id) : ivec3(t % d.x, (t / d.x) % d.y, t / (d.x * d.y));
+        if (c3.z >= d.z) return;
+        uint c = lidx(l, c3);
+        if (ltype(l, c) != LQC_FLUID) {
+            set_lr(l, c, 0.0);
+            return;
+        }
+        float v = ld(l, c) * lx(l, c);
+        [[unroll]] for (int q = 0; q < 6; q++) {
+            ivec3 o = c3 + NB[q];
+            if (o.x < 0 || o.y < 0 || o.z < 0 || o.x >= d.x || o.y >= d.y || o.z >= d.z) continue;
+            uint nb = lidx(l, o);
+            if (ltype(l, nb) == LQC_FLUID) v -= lx(l, nb);
+        }
+        set_lr(l, c, lb(l, c) - v);
+    } else if (MODE == M_MG_RESTRICT) {
+        // level misc.y -> misc.y + 1
+        int l = pc.misc.y;
+        if (converged()) return;
+        ivec3 df = l == 0 ? ivec3(NX, NY, NZ) : lvl_dims(l), dc = lvl_dims(l + 1);
+        int t = int(id);
+        ivec3 c3 = ivec3(t % dc.x, (t / dc.x) % dc.y, t / (dc.x * dc.y));
+        if (c3.z >= dc.z) return;
+        uint c = lidx(l + 1, c3);
+        uint off = lvl_off(l + 1), n = lvl_n(l + 1);
+        g_mgf[off + c] = 0.0; // x
+        if (g_mgt[lvl_toff(l + 1) + c] != LQC_FLUID) {
+            g_mgf[off + n + c] = 0.0;
+            return;
+        }
+        const float W[4] = float[4](0.25, 0.75, 0.75, 0.25);
+        float sum = 0.0;
+        for (int dz = 0; dz < 4; dz++) {
+            int z = 2 * c3.z - 1 + dz;
+            if (z < 0 || z >= df.z) continue;
+            for (int dy = 0; dy < 4; dy++) {
+                int y = 2 * c3.y - 1 + dy;
+                if (y < 0 || y >= df.y) continue;
+                float wyz = W[dy] * W[dz];
+                for (int dx = 0; dx < 4; dx++) {
+                    int x = 2 * c3.x - 1 + dx;
+                    if (x < 0 || x >= df.x) continue;
+                    sum += W[dx] * wyz * lr(l, lidx(l, ivec3(x, y, z)));
+                }
+            }
+        }
+        g_mgf[off + n + c] = 0.5 * sum;
+    } else if (MODE == M_MG_PROLONG) {
+        // level misc.y += P x(misc.y + 1)
+        int l = pc.misc.y;
+        if (converged()) return;
+        ivec3 df = l == 0 ? ivec3(NX, NY, NZ) : lvl_dims(l), dc = lvl_dims(l + 1);
+        int t = int(id);
+        ivec3 f3 = ACTIVE != 0 ? nijk(id) : ivec3(t % df.x, (t / df.x) % df.y, t / (df.x * df.y));
+        if (f3.z >= df.z) return;
+        uint f = lidx(l, f3);
+        if (ltype(l, f) != LQC_FLUID) return;
+        ivec3 ci = f3 >> 1;
+        ivec3 oi = ivec3((f3.x & 1) != 0 ? ci.x + 1 : ci.x - 1, (f3.y & 1) != 0 ? ci.y + 1 : ci.y - 1, (f3.z & 1) != 0 ? ci.z + 1 : ci.z - 1);
+        float sum = 0.0;
+        uint off = lvl_off(l + 1);
+        [[unroll]] for (int q = 0; q < 8; q++) {
+            ivec3 x = ivec3((q & 1) != 0 ? oi.x : ci.x, (q & 2) != 0 ? oi.y : ci.y, (q & 4) != 0 ? oi.z : ci.z);
+            if (x.x < 0 || x.y < 0 || x.z < 0 || x.x >= dc.x || x.y >= dc.y || x.z >= dc.z) continue;
+            float w = ((q & 1) != 0 ? 0.25 : 0.75) * ((q & 2) != 0 ? 0.25 : 0.75) * ((q & 4) != 0 ? 0.25 : 0.75);
+            sum += w * g_mgf[off + lidx(l + 1, x)];
+        }
+        set_lx(l, f, lx(l, f) + sum);
+    } else if (MODE == M_MG_TYPES) {
+        // level misc.y from misc.y - 1
+        int l = pc.misc.y;
+        ivec3 dc = lvl_dims(l), df = l == 1 ? ivec3(NX, NY, NZ) : lvl_dims(l - 1);
+        int t = int(id);
+        ivec3 c3 = ivec3(t % dc.x, (t / dc.x) % dc.y, t / (dc.x * dc.y));
+        if (c3.z >= dc.z) return;
+        bool air = false, fluid = false;
+        for (int q = 0; q < 8; q++) {
+            ivec3 x = 2 * c3 + ivec3(q & 1, (q >> 1) & 1, q >> 2);
+            if (x.x >= df.x || x.y >= df.y || x.z >= df.z) continue;
+            uint tt = ltype(l - 1, lidx(l - 1, x));
+            air = air || tt == LQC_AIR;
+            fluid = fluid || tt == LQC_FLUID;
+        }
+        g_mgt[lvl_toff(l) + lidx(l, c3)] = air ? LQC_AIR : fluid ? LQC_FLUID : LQC_SOLID;
+    } else if (MODE == M_MG_DIAG) {
+        int l = pc.misc.y;
+        ivec3 d = lvl_dims(l);
+        int t = int(id);
+        ivec3 c3 = ivec3(t % d.x, (t / d.x) % d.y, t / (d.x * d.y));
+        if (c3.z >= d.z) return;
+        float dd = 1e-6;
+        [[unroll]] for (int q = 0; q < 6; q++) {
+            ivec3 o = c3 + NB[q];
+            if (o.x < 0 || o.y < 0 || o.z < 0 || o.x >= d.x || o.y >= d.y || o.z >= d.z) continue;
+            if (g_mgt[lvl_toff(l) + lidx(l, o)] != LQC_SOLID) dd += 1.0;
+        }
+        g_mgf[lvl_off(l) + 3u * lvl_n(l) + lidx(l, c3)] = dd;
+    } else if (MODE == M_PROJECT) {
+        if (id >= uint(NN)) return;
+        ivec3 c = nijk(id);
+        vec4 u = g_u[id];
+        float inv_h = 1.0 / HH, sigma = pc.par2.x;
+        [[unroll]] for (int a = 0; a < 3; a++) {
+            ivec3 l = c;
+            l[a] -= 1;
+            if (l.x < 0 || l.y < 0 || l.z < 0 || c.x >= NX || c.y >= NY || c.z >= NZ) continue;
+            uint lo = nidx(l.x, l.y, l.z);
+            uint tl = ctype(lo), th = ctype(id);
+            if (tl == LQC_SOLID || th == LQC_SOLID || (tl != LQC_FLUID && th != LQC_FLUID)) continue;
+            float dp;
+            if (tl == LQC_FLUID && th == LQC_FLUID) dp = pcg(PCG_P, id) - pcg(PCG_P, lo);
+            else {
+                float t = g_theta[id][a];
+                float qi = 0.0;
+                if (sigma > 0.0) {
+                    float kl = curvature(l.x, l.y, l.z), kh = curvature(c.x, c.y, c.z);
+                    qi = sigma * (tl == LQC_FLUID ? (1.0 - t) * kl + t * kh : t * kl + (1.0 - t) * kh);
+                }
+                dp = tl == LQC_FLUID ? (qi - pcg(PCG_P, lo)) / t : (pcg(PCG_P, id) - qi) / t;
+            }
+            u[a] -= dp * inv_h;
+        }
+        g_u[id] = u;
+        g_theta[id] = vec4(1.0); // reset for the next assembly
+    }
+    // --- particles ----------------------------------------------------------------------------------------------------
+    else if (MODE == M_G2P) {
+        uint n = g_scr[SCR_COUNT];
+        if (id >= n) return;
+        float inv = 1.0 / HH, fr = pc.par.x;
+        vec3 gp = (g_pos[id].xyz - pc.oh.xyz) * inv;
+        // spray (no liquid next to the particle's cell): ballistic this substep (liquid_solver.c's g2p_chunk)
+        ivec3 cc = clamp(ivec3(floor(gp)), ivec3(1), ivec3(NX - 2, NY - 2, NZ - 2));
+        bool alone = true;
+        [[unroll]] for (int q = 0; q < 6; q++) {
+            ivec3 o = cc + NB[q];
+            if (ctype(nidx(o.x, o.y, o.z)) == LQC_FLUID) alone = false;
+        }
+        if (alone) {
+            g_vel[id].xyz += pc.gdt.xyz * pc.gdt.w;
+            g_c[3u * id + 0u].xyz = vec3(0.0);
+            g_c[3u * id + 1u] = vec4(0.0, 0.0, 0.0, 1.0); // w: ballistic
+            g_c[3u * id + 2u].xyz = vec3(0.0);
+            return;
+        }
+        vec3 v, dv;
+        mat3 C; // rows
+        vec3 gr;
+        [[unroll]] for (int a = 0; a < 3; a++) {
+            v[a] = sample_face(0, a, gp, gr);
+            vec3 g0;
+            dv[a] = v[a] - sample_face(1, a, gp, g0);
+            C[a] = gr * inv;
+        }
+        float nu = g_vel[id].w;
+        if (nu > 1e-4) {
+            float damp = 1.0 / (1.0 + nu * pc.gdt.w * inv * inv * 4.0);
+            [[unroll]] for (int a = 0; a < 3; a++)
+                [[unroll]] for (int b = a; b < 3; b++) {
+                    float sym = 0.5 * (C[a][b] + C[b][a]), anti = 0.5 * (C[a][b] - C[b][a]);
+                    C[a][b] = sym * damp + anti;
+                    C[b][a] = sym * damp - anti;
+                }
+        }
+        float cmax = 1.0 / pc.gdt.w;
+        float cn = dot(C[0], C[0]) + dot(C[1], C[1]) + dot(C[2], C[2]);
+        if (cn > cmax * cmax) {
+            float k = cmax / sqrt(cn);
+            C[0] *= k, C[1] *= k, C[2] *= k;
+        }
+        vec3 pv = g_vel[id].xyz;
+        v = v + fr * (pv + dv - v);
+        g_vel[id].xyz = v;
+        g_c[3u * id + 0u].xyz = C[0];
+        g_c[3u * id + 1u] = vec4(C[1], 0.0);
+        g_c[3u * id + 2u].xyz = C[2];
+    } else if (MODE == M_ADVECT) {
+        uint n = g_scr[SCR_COUNT];
+        if (id >= n) return;
+        float dt = pc.gdt.w, h = HH, margin = 0.1 * h;
+        vec3 lo = pc.oh.xyz + vec3(h), hi = lo + vec3(pc.real.xyz) * h;
+        vec3 x = g_pos[id].xyz;
+        if (g_c[3u * id + 1u].w != 0.0) x += g_vel[id].xyz * dt; // spray: its own velocity
+        else {
+            vec3 v1 = grid_vel(x);
+            vec3 v2 = grid_vel(x + v1 * (0.5 * dt));
+            x += v2 * dt;
+        }
+        vec4 vel = g_vel[id];
+        float d = solid_dist(x);
+        if (d < margin) {
+            float e = 0.25 * h;
+            vec3 nn = vec3(solid_dist(x + vec3(e, 0, 0)) - solid_dist(x - vec3(e, 0, 0)), solid_dist(x + vec3(0, e, 0)) - solid_dist(x - vec3(0, e, 0)),
+                           solid_dist(x + vec3(0, 0, e)) - solid_dist(x - vec3(0, 0, e)));
+            float nl = length(nn);
+            if (nl > 1e-12) {
+                nn /= nl;
+                x += nn * (margin - d);
+                float vn = dot(vel.xyz, nn);
+                if (vn < 0.0) vel.xyz -= vn * nn;
+            }
+        }
+        bool dead = false;
+        uint b = uint(pc.real.w);
+        [[unroll]] for (int a = 0; a < 3; a++) {
+            bool wl = (b & (1u << (2 * a))) != 0u, wh = (b & (2u << (2 * a))) != 0u;
+            if (x[a] < lo[a] + 1e-4 * h) {
+                if (wl) x[a] = lo[a] + 1e-4 * h;
+                else dead = true;
+            }
+            if (x[a] > hi[a] - 1e-4 * h) {
+                if (wh) x[a] = hi[a] - 1e-4 * h;
+                else dead = true;
+            }
+        }
+        vec4 c2 = g_c[3u * id + 2u];
+        vec4 c0 = g_c[3u * id + 0u];
+        c0.w += dt; // age
+        if (c2.w >= 0.0) {
+            c2.w -= dt; // life
+            if (c2.w < 0.0) dead = true;
+        }
+        if (any(isnan(x)) || any(isinf(x))) dead = true;
+        if (!dead) {
+            ivec3 c = cell_of(x);
+            uint f = (g_src[nidx(c.x, c.y, c.z)] >> 8) & 0xFFFFu;
+            if (f > 0u && int(g_flow[f - 1u].x) == 1) dead = true; // outflow drains
+        }
+        g_pos[id].xyz = x;
+        if (dead) vel.w = -1.0;
+        g_vel[id] = vel;
+        g_c[3u * id + 0u] = c0;
+        g_c[3u * id + 2u] = c2;
+        if (!dead) atomicMax(g_scr[SCR_MAXV], floatBitsToUint(length(vel.xyz)));
+    } else if (MODE == M_RECOUNT) {
+        // counts of the alive particles per cell key (after a clear)
+        uint n = g_scr[SCR_COUNT];
+        if (id >= n || g_vel[id].w < 0.0) return;
+        ivec3 c = cell_of(g_pos[id].xyz);
+        atomicAdd(g_count[cell_key(c.x, c.y, c.z)], 1u);
+    } else if (MODE == M_EMIT_FLAG) {
+        // per cell key: the particles an empty inflow cell emits (into g_cstart, scanned next)
+        if (id >= uint(NCELLS)) return;
+        uint b = id >> 9, w = id & 511u;
+        int bx = NX >> 3, by = NY >> 3;
+        ivec3 c = ivec3(int(b % uint(bx)) * 8 + int(w & 7u), int((b / uint(bx)) % uint(by)) * 8 + int((w >> 3) & 7u),
+                        int(b / uint(bx * by)) * 8 + int(w >> 6));
+        uint e = 0u;
+        bool real = c.x >= 1 && c.y >= 1 && c.z >= 1 && c.x <= pc.real.x && c.y <= pc.real.y && c.z <= pc.real.z;
+        if (real) {
+            uint s = g_src[nidx(c.x, c.y, c.z)];
+            uint f = (s >> 8) & 0xFFFFu;
+            if (f > 0u && int(g_flow[f - 1u].x) == pc.misc.x && g_count[id] == 0u && (s & 1u) == 0u) e = uint(pc.par2.y);
+        }
+        g_cstart[id] = e;
+    } else if (MODE == M_EMIT) {
+        if (id >= uint(NCELLS)) return;
+        uint e = g_cstart[id + 1u] - g_cstart[id];
+        if (e == 0u) return;
+        uint b = id >> 9, w = id & 511u;
+        int bx = NX >> 3, by = NY >> 3;
+        ivec3 c = ivec3(int(b % uint(bx)) * 8 + int(w & 7u), int((b / uint(bx)) % uint(by)) * 8 + int((w >> 3) & 7u),
+                        int(b / uint(bx * by)) * 8 + int(w >> 6));
+        uint node = nidx(c.x, c.y, c.z);
+        uint f = ((g_src[node] >> 8) & 0xFFFFu) - 1u;
+        vec4 fl = g_flow[f];
+        int n = int(round(pow(float(e), 1.0 / 3.0)));
+        float sub = HH / float(n);
+        uint seed = uint(pc.par2.w);
+        uint count = g_scr[SCR_COUNT], next = g_scr[SCR_NEXTID];
+        uint base = g_cstart[id];
+        for (uint q = 0u; q < e; q++) {
+            uint slot = count + base + q;
+            if (slot >= uint(CAP)) break;
+            int a = int(q) % n, bb = (int(q) / n) % n, d = int(q) / (n * n);
+            float jx = 0.15 + 0.7 * rnd01(node, q, seed * 3u + 0u);
+            float jy = 0.15 + 0.7 * rnd01(node, q, seed * 3u + 1u);
+            float jz = 0.15 + 0.7 * rnd01(node, q, seed * 3u + 2u);
+            vec3 p = pc.oh.xyz + vec3(c) * HH + (vec3(a, bb, d) + vec3(jx, jy, jz)) * sub;
+            g_pos[slot] = vec4(p, uintBitsToFloat(next + base + q));
+            float visc = fl.y > 0.0 ? fl.y : pc.par.y;
+            g_vel[slot] = vec4(g_fvel[node].xyz, visc);
+            g_c[3u * slot + 0u] = vec4(0.0);
+            g_c[3u * slot + 1u] = vec4(0.0);
+            g_c[3u * slot + 2u] = vec4(0.0, 0.0, 0.0, fl.z > 0.0 ? fl.z : -1.0);
+        }
+    } else if (MODE == M_EMIT_FINAL) {
+        if (id != 0u) return;
+        uint total = g_cstart[uint(NCELLS)];
+        uint count = g_scr[SCR_COUNT];
+        uint add = min(total, uint(CAP) - count);
+        g_scr[SCR_COUNT] = count + add;
+        g_scr[SCR_NEXTID] += total;
+    } else if (MODE == M_BLOCK_FLAG) {
+        // per block: 1 when one of its cells is liquid
+        int bx = NX >> 3, by = NY >> 3, bz = NZ >> 3;
+        if (id >= uint(bx * by * bz)) return;
+        ivec3 b = ivec3(int(id % uint(bx)), int((id / uint(bx)) % uint(by)), int(id / uint(bx * by)));
+        uint f = 0u;
+        for (int k = 0; k < 8 && f == 0u; k++)
+            for (int j = 0; j < 8 && f == 0u; j++)
+                for (int i = 0; i < 8; i++)
+                    if (ctype(nidx(b.x * 8 + i, b.y * 8 + j, b.z * 8 + k)) == LQC_FLUID) {
+                        f = 1u;
+                        break;
+                    }
+        g_scr[SCR_BLOCKS + id] = f;
+    } else if (MODE == M_BLOCK_DILATE) {
+        // active: it or a neighbouring block has liquid (the extrapolation reaches 6 cells, the stencils 2)
+        int bx = NX >> 3, by = NY >> 3, bz = NZ >> 3;
+        if (id >= uint(bx * by * bz)) return;
+        ivec3 b = ivec3(int(id % uint(bx)), int((id / uint(bx)) % uint(by)), int(id / uint(bx * by)));
+        uint f = 0u;
+        for (int dk = -1; dk <= 1; dk++)
+            for (int dj = -1; dj <= 1; dj++)
+                for (int di = -1; di <= 1; di++) {
+                    ivec3 q = b + ivec3(di, dj, dk);
+                    if (q.x < 0 || q.y < 0 || q.z < 0 || q.x >= bx || q.y >= by || q.z >= bz) continue;
+                    f |= g_scr[SCR_BLOCKS + uint(q.x + bx * (q.y + by * q.z))];
+                }
+        g_scr[SCR_BLOCKS + 65600 + id] = f;
+    } else if (MODE == M_BLOCK_LIST) {
+        // after the exclusive scan of the dilated flags: the active blocks in index order
+        uint nb = uint((NX >> 3) * (NY >> 3) * (NZ >> 3));
+        if (id == 0u) g_scr[SCR_NACT] = g_scr[SCR_BLOCKS + 65600 + nb];
+        if (id >= nb) return;
+        uint a = g_scr[SCR_BLOCKS + 65600 + id];
+        if (g_scr[SCR_BLOCKS + 65600 + id + 1u] != a) g_scr[SCR_BLIST + a] = id;
+    } else if (MODE == M_DISPLAY) {
+        // the particles whose id is a multiple of misc.x, each in slot id / misc.x (the same points in the same order
+        // whatever the order of the particles; empty slots stay NaN): position and the colour's value (misc.y)
+        uint n = g_scr[SCR_COUNT];
+        if (id >= n) return;
+        uint pid = floatBitsToUint(g_pos[id].w);
+        if (pid % uint(pc.misc.x) != 0u) return;
+        uint slot = pid / uint(pc.misc.x);
+        if (slot >= uint(pc.misc.z)) return;
+        vec4 v = g_vel[id];
+        float val;
+        if (pc.misc.y == 1) val = v.w <= 1e-6 ? 0.0 : min(1.0, (log(v.w) / log(10.0) + 6.0) / 7.0);
+        else if (pc.misc.y == 2) val = min(1.0, g_c[3u * id].w / 5.0);
+        else if (pc.misc.y == 3) val = 0.3;
+        else val = min(1.0, length(v.xyz) / 4.0);
+        g_out[slot] = vec4(g_pos[id].xyz, val);
+    }
+}

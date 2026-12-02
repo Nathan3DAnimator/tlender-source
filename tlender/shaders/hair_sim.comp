@@ -1,0 +1,81 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// The realistic hair solver on the GPU (hair_physics_gpu.c): the same kernel as the CPU reference
+// (src/hair_sim_kernel.h), one pass per dispatch (push constant mode):
+//   0 clear the surface field's build      1 / 2 the triangles: smallest distance, then smallest triangle at it
+//   3 the field's signed values            4 clear the hair-hair grid      5 splat the points into it
+//   6 a substep of every strand (one thread per strand)
+layout(local_size_x = 64) in;
+
+layout(push_constant) uniform PC {
+    int mode;
+    int count;   // threads that work
+    int k;       // the substep
+    int pad;
+} pc;
+
+layout(std430, binding = 0) readonly buffer Par { float g_par[]; };
+layout(std430, binding = 1) readonly buffer Start { uint g_start[]; };
+layout(std430, binding = 2) readonly buffer RestB { float g_rest[]; };
+layout(std430, binding = 3) readonly buffer Tgt { float g_tgt[]; };
+layout(std430, binding = 4) readonly buffer Root { float g_root[]; };
+layout(std430, binding = 5) buffer Pos { vec4 g_pos[]; };
+layout(std430, binding = 6) buffer Prev { vec4 g_prev[]; };
+layout(std430, binding = 7) buffer Grid { int g_grid[]; };
+layout(std430, binding = 8) buffer SdfU { uint g_sdfu[]; };
+layout(std430, binding = 9) buffer Sdf { float g_sdf[]; };
+layout(std430, binding = 10) readonly buffer Verts { float g_verts[]; };
+layout(std430, binding = 11) readonly buffer Tris { uint g_tris[]; };
+layout(std430, binding = 12) readonly buffer PkSys { float g_pks[]; };
+layout(std430, binding = 13) readonly buffer PkWorld { float g_pkw[]; };
+// S2: the colliders as signed distance grids made on the GPU (sdf_gpu.h; an empty set when there are none)
+layout(std430, binding = 14) readonly buffer SdfSet { float g_sdfset[]; };
+#define SDF_F(i) g_sdfset[i]
+#include "sdf_sample.glsl"
+#define HS_GPU_COLLIDERS
+
+#define KERNEL_GLSL
+float pks(int pk, int i);
+float pkw(int pk, int i);
+#include "kernel/particle_kernel.h"
+float pks(int pk, int i) { return g_pks[i]; }
+float pkw(int pk, int i) { return g_pkw[i]; }
+
+#define HS_ARG int hs
+#define HS_PK 0
+float hs_par(HS_ARG, int i) { return g_par[i]; }
+uint hs_start(HS_ARG, int c) { return g_start[c]; }
+float hs_rest(HS_ARG, int i) { return g_rest[i]; }
+float hs_tgt(HS_ARG, int i) { return g_tgt[i]; }
+float hs_root(HS_ARG, int i) { return g_root[i]; }
+vec3 hs_p(HS_ARG, int i) { return g_pos[i].xyz; }
+void hs_set_p(HS_ARG, int i, vec3 v) { g_pos[i] = vec4(v, 0.0); }
+vec3 hs_q(HS_ARG, int i) { return g_prev[i].xyz; }
+void hs_set_q(HS_ARG, int i, vec3 v) { g_prev[i] = vec4(v, 0.0); }
+int hs_grid(HS_ARG, int i) { return g_grid[i]; }
+int hs_grid_add(HS_ARG, int i, int v) { return atomicAdd(g_grid[i], v); }
+uint hs_sdfu(HS_ARG, int i) { return g_sdfu[i]; }
+void hs_sdfu_min(HS_ARG, int i, uint v) { atomicMin(g_sdfu[i], v); }
+float hs_sdf(HS_ARG, int i) { return g_sdf[i]; }
+void hs_set_sdf(HS_ARG, int i, float v) { g_sdf[i] = v; }
+vec3 hs_vert(HS_ARG, int i) { return vec3(g_verts[3 * i], g_verts[3 * i + 1], g_verts[3 * i + 2]); }
+uint hs_tri(HS_ARG, int i) { return g_tris[i]; }
+#include "hair_sim_kernel.h"
+
+void main() {
+    int id = int(gl_GlobalInvocationID.x + gl_GlobalInvocationID.y * gl_NumWorkGroups.x * gl_WorkGroupSize.x);
+    if (id >= pc.count) return;
+    if (pc.mode == 0) {
+        g_sdfu[id] = HS_NONE;
+    } else if (pc.mode == 1 || pc.mode == 2) {
+        hs_sdf_triangle(0, id, pc.mode - 1);
+    } else if (pc.mode == 3) {
+        hs_sdf_sign(0, id);
+    } else if (pc.mode == 4) {
+        g_grid[id] = 0;
+    } else if (pc.mode == 5) {
+        if (g_rest[id * HSR_SIZE + HSR_LEN] > 0.0) hs_splat(0, id);
+    } else {
+        hs_strand_substep(0, id, pc.k);
+    }
+}

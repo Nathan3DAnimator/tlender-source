@@ -1,0 +1,96 @@
+#version 450
+// The texturing's layer stack on the GPU (texgpu.c): the program of one channel (src/kernel/texpaint_kernel.h, the same
+// that texcomp.c runs on the CPU) for the texels of a list of blocks, packed in the channel's output format into a
+// scratch buffer (then copied into the viewport's texture). A thread computes one 32-bit word of output (4 texels in a
+// row for 8-bit gray, 2 for 16-bit gray, 1 for RGBA8); RGBA16F texels are two words, written by the even thread.
+//
+// mode 1 (the height pass): the normal channel's composite combined with the height channel's slope (both read from
+// their textures), written as RGBA16F.
+#extension GL_GOOGLE_include_directive : require
+#define KERNEL_GLSL 1
+layout(local_size_x = 32, local_size_y = 8) in;
+
+layout(std430, binding = 0) readonly buffer Pool { uint tk_pool[]; };
+layout(std430, binding = 1) readonly buffer Meta { uint meta[]; }; // plane table, block tables, programs, block lists
+layout(std430, binding = 2) writeonly buffer Scratch { uint scratch[]; };
+layout(binding = 3) uniform sampler2DArray tex_normal; // the height pass
+layout(binding = 4) uniform sampler2DArray tex_height;
+
+layout(push_constant) uniform PC {
+    uint prog;        // word offset of the program in meta
+    uint planes;      // word offset of the plane table in meta (12 words per plane)
+    uint list;        // word offset of the block list in meta (one word per block: tile << 20 | by << 10 | bx)
+    uint out_base;    // word offset in scratch of the first block's output
+    uint out_fmt;     // 0 R8 (gray 8-bit), 1 RGBA8, 2 R16F (gray 16-bit), 3 RGBA16F
+    uint kind;        // TexChannelKind
+    uint mode;        // 0 the stack, 1 the height pass
+    float strength;   // the height pass: slope multiplier
+} pc;
+
+#define TK_BASE_T uint
+#define TK_WORD(base, i) tk_pool[(base) + uint(i)]
+#define TK_OP(i) meta[pc.prog + uint(i)]
+#define TK_SAMPLE(plane, x, y, tile) tk_sample(plane, x, y, tile)
+#define TK_SAMPLE_PROTO vec4 tk_sample(int plane, int x, int y, int tile)
+#include "kernel/texpaint_kernel.h"
+
+vec4 tk_sample(int plane, int x, int y, int tile) {
+    uint pb = pc.planes + uint(plane) * 12u;
+    int fmt = int(meta[pb]);
+    int bw = int(meta[pb + 1u]), bh = int(meta[pb + 2u]), tiles = int(meta[pb + 3u]);
+    vec4 def = vec4(uintBitsToFloat(meta[pb + 4u]), uintBitsToFloat(meta[pb + 5u]), uintBitsToFloat(meta[pb + 6u]),
+                    uintBitsToFloat(meta[pb + 7u]));
+    uint table = meta[pb + 8u];
+    tile = min(tile, tiles - 1);
+    int bx = min(x >> 7, bw - 1), by = min(y >> 7, bh - 1);
+    uint slot = meta[table + uint((tile * bh + by) * bw + bx)];
+    if (slot == 0xffffffffu) return def;
+    return tk_decode(fmt, slot, ((y & 127) << 7) | (x & 127));
+}
+
+uint pack_half(float a, float b) { return packHalf2x16(vec2(a, b)); }
+
+void main() {
+    uint item = gl_WorkGroupID.z;
+    uint code = meta[pc.list + item];
+    int tile = int(code >> 20u), by = int((code >> 10u) & 1023u), bx = int(code & 1023u);
+    // the thread's word: row ly of the block, word wx of that row
+    int ly = int(gl_WorkGroupID.y * 8u + gl_LocalInvocationID.y);
+    int wx = int(gl_WorkGroupID.x * 32u + gl_LocalInvocationID.x);
+    uint per_row = pc.out_fmt == 0u ? 32u : pc.out_fmt == 2u ? 64u : pc.out_fmt == 1u ? 128u : 256u; // words per row
+    if (uint(wx) >= per_row || ly >= 128) return;
+    uint words = per_row * 128u;
+    uint dst = pc.out_base + item * words + uint(ly) * per_row + uint(wx);
+    int y = by * 128 + ly;
+    if (pc.mode == 1u) { // height pass: one texel per thread pair of words
+        int x = bx * 128 + (wx >> 1);
+        if ((wx & 1) != 0) return; // the even thread writes both words
+        vec3 n = texelFetch(tex_normal, ivec3(x, y, tile), 0).xyz;
+        ivec3 sz = textureSize(tex_height, 0);
+        int xl = (x - 1 + sz.x) % sz.x, xr = (x + 1) % sz.x, yd = (y - 1 + sz.y) % sz.y, yu = (y + 1) % sz.y;
+        float hl = texelFetch(tex_height, ivec3(xl, y, tile), 0).x, hr = texelFetch(tex_height, ivec3(xr, y, tile), 0).x;
+        float hd = texelFetch(tex_height, ivec3(x, yd, tile), 0).x, hu = texelFetch(tex_height, ivec3(x, yu, tile), 0).x;
+        vec3 hn = tk_height_normal(hl, hr, hd, hu, pc.strength);
+        vec3 r = tk_normal_whiteout(n, hn);
+        scratch[dst] = pack_half(r.x, r.y);
+        scratch[dst + 1u] = pack_half(r.z, 1.0);
+        return;
+    }
+    // one call site of the program (the compiler inlines it once): 4, 2 or 1 texels in a row
+    if (pc.out_fmt == 3u && (wx & 1) != 0) return; // RGBA16F: the even thread writes both words
+    int n = pc.out_fmt == 0u ? 4 : pc.out_fmt == 2u ? 2 : 1;
+    int x0 = bx * 128 + (pc.out_fmt == 0u ? wx * 4 : pc.out_fmt == 2u ? wx * 2 : pc.out_fmt == 1u ? wx : (wx >> 1));
+    vec4 r[4];
+    for (int k = 0; k < n; k++) r[k] = tk_run(0, 0, x0 + k, y, tile, int(pc.kind));
+    if (pc.out_fmt == 0u) {
+        scratch[dst] = tk_pack_unorm8(r[0].x) | (tk_pack_unorm8(r[1].x) << 8u) | (tk_pack_unorm8(r[2].x) << 16u) |
+                       (tk_pack_unorm8(r[3].x) << 24u);
+    } else if (pc.out_fmt == 1u) {
+        scratch[dst] = tk_pack_unorm8(r[0].x) | (tk_pack_unorm8(r[0].y) << 8u) | (tk_pack_unorm8(r[0].z) << 16u) | (255u << 24u);
+    } else if (pc.out_fmt == 2u) {
+        scratch[dst] = pack_half(r[0].x, r[1].x);
+    } else {
+        scratch[dst] = pack_half(r[0].x, r[0].y);
+        scratch[dst + 1u] = pack_half(r[0].z, 1.0);
+    }
+}

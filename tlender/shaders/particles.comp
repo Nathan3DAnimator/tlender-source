@@ -1,0 +1,77 @@
+#version 450
+// Particle simulation on the GPU: one thread steps one particle with the kernel the CPU runs (src/kernel/
+// particle_kernel.h), so both give the same particles within float rounding. One dispatch per substep.
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 256) in;
+
+layout(std430, set = 0, binding = 0) readonly buffer Sys { float g_sys[]; };     // settings, emitter, modules
+layout(std430, set = 0, binding = 1) readonly buffer World { float g_world[]; }; // fields, colliders, BVH
+layout(std430, set = 0, binding = 2) buffer Pos { vec4 g_pos[]; };               // xyz, die frame
+layout(std430, set = 0, binding = 3) buffer Vel { vec4 g_vel[]; };               // xyz, size
+layout(std430, set = 0, binding = 4) buffer Rot { vec4 g_rot[]; };               // quaternion wxyz
+layout(std430, set = 0, binding = 5) buffer Ave { vec4 g_ave[]; };               // angular velocity
+
+// The emitter's matrices at both ends of the substep (rows of two 3x4) and the substep.
+layout(push_constant) uniform PC {
+    vec4 m[6];
+    float t0, t1, step_sec;
+    int step;
+    int hi;   // particles above it are unborn at t1
+    int mode; // 0: step, 1: reset (every particle at its birth spot, the emitter at m[3..5])
+    int rot;  // rotations kept
+    int pad;
+} pc;
+
+#define KERNEL_GLSL
+float pks(int pk, int i);
+float pkw(int pk, int i);
+#include "kernel/particle_kernel.h"
+
+float pks(int pk, int i) {
+    int k = i - PKS_M0;
+    if (k >= 0 && k < 24) return pc.m[k >> 2][k & 3];
+    if (i == PKS_STEP_SEC) return pc.step_sec;
+    return g_sys[i];
+}
+float pkw(int pk, int i) { return g_world[i]; }
+
+PState load(int p) {
+    PState s;
+    vec4 a = g_pos[p], b = g_vel[p];
+    s.co = a.xyz;
+    s.die = a.w;
+    s.vel = b.xyz;
+    s.qw = 1.0;
+    s.qv = vec3(0.0);
+    s.ave = vec3(0.0);
+    if (pc.rot != 0) {
+        vec4 q = g_rot[p];
+        s.qw = q.x;
+        s.qv = q.yzw;
+        s.ave = g_ave[p].xyz;
+    }
+    return s;
+}
+
+void store(int p, PState s) {
+    g_pos[p] = vec4(s.co, s.die);
+    g_vel[p] = vec4(s.vel, pk_size(0, p));
+    if (pc.rot != 0) {
+        g_rot[p] = vec4(s.qw, s.qv);
+        g_ave[p] = vec4(s.ave, 0.0);
+    }
+}
+
+void main() {
+    int p = int(gl_GlobalInvocationID.x);
+    if (pc.mode == 1) {
+        if (p >= pks_int(0, PKS_COUNT)) return;
+        store(p, pk_birth_state(0, p, 1.0));
+        return;
+    }
+    if (p >= pc.hi) return;
+    PState s = load(p);
+    if (s.die <= pc.t0 && pk_birth_time(0, p) <= pc.t0) return; // dead before the step
+    store(p, pk_step(0, p, s, pc.t0, pc.t1, pc.step));
+}

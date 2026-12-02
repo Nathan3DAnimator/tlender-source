@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: spin (desenho próprio, tools/gen_maya_icons.py) -->
+  <polygon points="3.16,20.03 3.55,14.25 9.3,15.98 9.09,19.1" fill="#c4dbef" stroke="#1b2430" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="5.48,10.36 9.85,6.54 12.69,11.83 10.34,13.89" fill="#c4dbef" stroke="#1b2430" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="13.97,5.16 19.75,5.55 18.02,11.3 14.9,11.09" fill="#c4dbef" stroke="#1b2430" stroke-width="0.8" stroke-linejoin="round"/>
+  <polygon points="23.64,7.48 27.46,11.85 22.17,14.69 20.11,12.34" fill="#f5c842" stroke="#1b2430" stroke-width="0.8" stroke-linejoin="round"/>
+  <circle cx="16" cy="18" r="1.8" fill="#e04848"/>
+</svg>

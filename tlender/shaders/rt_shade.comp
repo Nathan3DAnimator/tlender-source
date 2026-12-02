@@ -1,0 +1,1139 @@
+#version 460
+// Real-time engine (rt_engine.c): the shading pass. The materials are the Tlender's own: the shared kernel
+// (src/kernel/) builds the closure of the visible surface from the visibility buffer, with its node program (SVM, one
+// shading site in this shader, so the module stays small and the driver compiles it once) or the constant Principled.
+// Then, per pixel:
+//   - direct light: every analytic light (stochastic beyond RT_MAX_LIGHTS), one emissive triangle sample, ray traced
+//     shadows (ray queries), with the kernel's light sampling and BSDFs, so the brightness is the path tracer's;
+//   - one indirect path (every pixel, or one per 2x2 block that rotates each frame; every pixel with a sharp lobe):
+//     a lobe of the closure, then the surface it reaches; glass and mirrors are followed up to F.frame.w vertices; at
+//     the first rough one the path stops with its direct light and the radiance cache (rt_cache.glsl), which this
+//     path also trains with one more ray;
+//   - stochastic transparency: alpha passes straight through with its probability (the temporal passes blend it).
+// Outputs: the direct light, the indirect samples demodulated by the albedos of their lobes (diffuse, specular) and
+// the G-buffer (normal, roughness, depth, albedos) for the denoiser and the TSR.
+#extension GL_EXT_ray_query : require
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+#include "rt_common.glsl"
+
+layout(set = 0, binding = B_TLAS) uniform accelerationStructureEXT tlas;
+layout(std430, set = 0, binding = B_KFLOATS) readonly buffer KFloats { float g_kfloats[]; };
+layout(std430, set = 0, binding = B_VERTS) readonly buffer Verts { float g_verts[]; };
+layout(std430, set = 0, binding = B_ATTR) readonly buffer Attr { float g_attr[]; };
+layout(std430, set = 0, binding = B_TEX) readonly buffer Tex { uint g_tex[]; };
+layout(std430, set = 0, binding = B_RTMAT) readonly buffer RtMat { float g_rtmat[]; }; // RTMAT_SIZE per material
+layout(std430, set = 0, binding = B_RCACHE) buffer RCache { uint g_rc[]; };
+layout(set = 0, binding = B_VIS, r32ui) uniform readonly uimage2D g_vis;
+layout(set = 0, binding = B_GBN, rgba16f) uniform writeonly image2D g_gbn;
+layout(set = 0, binding = B_GBZ, r32f) uniform writeonly image2D g_gbz;
+layout(set = 0, binding = B_ALBD, rgba16f) uniform writeonly image2D g_albd;
+layout(set = 0, binding = B_ALBS, rgba16f) uniform writeonly image2D g_albs;
+layout(set = 0, binding = B_DIRECT, rgba16f) uniform writeonly image2D g_direct;
+layout(set = 0, binding = B_EMIT, rgba16f) uniform writeonly image2D g_emit;
+layout(set = 0, binding = B_INDD, rgba16f) uniform writeonly image2D g_indd;
+layout(set = 0, binding = B_INDS, rgba16f) uniform writeonly image2D g_inds;
+layout(std430, set = 0, binding = B_GEOFIRST) readonly buffer GeoFirst { uint g_geofirst[]; };
+layout(std430, set = 0, binding = B_VPREV) readonly buffer VPrev { float g_vprev[]; };
+layout(set = 0, binding = B_MOTION, rgba32f) uniform writeonly image2D g_motion;
+layout(std430, set = 0, binding = B_CLUSTERS) readonly buffer Clusters { uint g_clusters[]; }; // 8 per cluster
+layout(std430, set = 0, binding = B_LOD) readonly buffer Lod { float g_lod[]; };              // 12 per cluster
+
+// A coarse triangle of the LOD hierarchy (rt_lod.c) lies within its cluster's error of the real surface, which the rays
+// see: the visible point goes that far up toward the camera side (no self-shadowing of the coarse surface). Its cluster
+// by its first triangle, over the clusters in triangle order (the last float of each LOD record, rt_scene.c).
+vec3 lod_lift(int prim, vec3 Ng, vec3 dn) {
+    uint lo = 0u, hi = uint(max(F.view.z, 1)) - 1u, t = uint(prim);
+    while (lo < hi) {
+        uint mid = (lo + hi + 1u) / 2u;
+        if (g_clusters[floatBitsToUint(g_lod[mid * 12u + 11u]) * 8u + 6u] <= t) lo = mid;
+        else hi = mid - 1u;
+    }
+    float err = g_lod[floatBitsToUint(g_lod[lo * 12u + 11u]) * 12u + 4u];
+    return (dot(Ng, dn) < 0.0 ? Ng : -Ng) * err;
+}
+layout(set = 0, binding = B_RESV, rgba32f) uniform writeonly image2D g_resv;
+layout(set = 0, binding = B_RESV_PREV, rgba32f) uniform readonly image2D g_resv_prev;
+layout(set = 0, binding = B_GBZ_PREV, r32f) uniform readonly image2D g_gbz_prev;
+layout(set = 0, binding = B_GBN_PREV, rgba16f) uniform readonly image2D g_gbn_prev;
+layout(std430, set = 0, binding = B_LGRID) readonly buffer LGrid { uint g_lgrid[]; };
+layout(std430, set = 0, binding = B_VT) readonly buffer VtInfo { uint g_vt[]; };
+layout(std430, set = 0, binding = B_VT_PHYS) readonly buffer VtPhys { uint g_vtphys[]; };
+layout(std430, set = 0, binding = B_VT_FB) buffer VtFb { uint g_vtfb[]; };
+layout(set = 0, binding = B_TSR_PREV_TEX) uniform sampler2D g_prev_color; // last frame's image (screen traces)
+
+#define KERNEL_FEATURE_LAMPS 1
+#define KERNEL_FEATURE_RENDERX 0
+#define KERNEL_FEATURE_SMOOTH 1
+#define KERNEL_FEATURE_SPHERES 1
+#if defined(KERNEL_HAIR_MODULE) && KERNEL_HAIR_MODULE != 0
+#define KERNEL_FEATURE_HAIR 1
+#else
+#define KERNEL_FEATURE_HAIR 0
+#endif
+#define KERNEL_FEATURE_SSS 0 // the realtime engine has no random walk: subsurface lobes are its diffuse
+#if defined(KERNEL_FEATURE_SVM) && KERNEL_FEATURE_SVM != 0
+// The node groups (SVMG_*) the scene's programs use (rt_engine.c, shade_slot): frozen before the driver sees the module
+// (spirv_spec.h), the interpreter's other cases go. Without it (the fixed modules) every group, as before.
+layout(constant_id = 0) const uint kfeature_nodes = 0x7FFFFu; // SVMG_ALL
+#define KERNEL_NODE_GROUPS kfeature_nodes
+#endif
+
+#define KERNEL_GLSL
+#include "kernel/kernel_types.h"
+
+#define RENDER_TRI_ATTR 20
+#define RTMAT_SIZE 12 // albedo (3), emission (3), transparency (3), flags, pad (rt_scene.c)
+#define RT_MAX_LIGHTS 8
+#ifndef RT_ML // the parts of the dynamic engine, compiled out to measure what each costs (tests)
+#define RT_ML 1
+#endif
+#ifndef RT_ST
+#define RT_ST 1
+#endif
+#ifndef RT_VT
+#define RT_VT 1
+#endif
+#ifndef RT_MV
+#define RT_MV 1
+#endif
+#define RT_SAMPLED_LIGHTS 4
+#define RT_TRI_SAMPLES 2 // emissive triangles sampled per pixel
+#define RT_WORLD_SAMPLES 2 // samples of the World's light (a World that is not one color: kernel_world.h)
+#define MASK_TRIS 1u
+#define MASK_SPHERES 2u
+
+float kfetch(int kg, int i) { return g_kfloats[i]; }
+// Texels: resident ones directly; a virtual image's (index from VT_BASE on, rt_vt.c) through its page table, the tail
+// and a feedback bit when its tile is not in the pool.
+#define VT_BASE 0x40000000
+#define VT_HEADER 8
+uint g_vt_seen = 0u; // the view of the virtual textures (RT_VIEW_VT): 1 a resident tile was read, 2 a tail
+uint vt_fetch(int j) {
+    int n = F.vt.x, lo = 0, hi = n - 1;
+    while (lo < hi) {
+        int mid = (lo + hi + 1) / 2;
+        if (int(g_vt[VT_HEADER + mid * 8]) <= j) lo = mid;
+        else hi = mid - 1;
+    }
+    int e = VT_HEADER + lo * 8;
+    uint w = g_vt[e + 1], h = g_vt[e + 2], tx = g_vt[e + 3], pt = g_vt[e + 4];
+    uint r = uint(j) - g_vt[e], x = r % w, y = r / w;
+    uint tile = (y >> 7u) * tx + (x >> 7u);
+    uint page = g_vt[pt + tile];
+    if (page != 0xFFFFFFFFu) {
+        g_vtfb[uint(F.vt.z) + g_vt[1] + page] = uint(F.vt.w); // read this frame (the pool keeps it)
+        g_vt_seen |= 1u;
+        return g_vtphys[page * 16384u + (y & 127u) * 128u + (x & 127u)];
+    }
+    uint gtile = pt - uint(VT_HEADER + n * 8) + tile;
+    atomicOr(g_vtfb[uint(F.vt.z) + (gtile >> 5u)], 1u << (gtile & 31u));
+    g_vt_seen |= 2u;
+    uint tw = g_vt[e + 6], th = g_vt[e + 7];
+    return g_tex[g_vt[e + 5] + (y * th / h) * tw + x * tw / w];
+}
+#if RT_VT
+uint ktex_fetch(int kg, int i) { return i < VT_BASE ? g_tex[i] : vt_fetch(i - VT_BASE); }
+#else
+uint ktex_fetch(int kg, int i) { return g_tex[i]; }
+#endif
+
+KTriangle fetch_triangle(int kg, int prim) {
+    int p = prim * 9, a = prim * RENDER_TRI_ATTR;
+    KTriangle t;
+    t.p0 = vec3(g_verts[p], g_verts[p + 1], g_verts[p + 2]);
+    t.p1 = vec3(g_verts[p + 3], g_verts[p + 4], g_verts[p + 5]);
+    t.p2 = vec3(g_verts[p + 6], g_verts[p + 7], g_verts[p + 8]);
+    t.n0 = vec3(g_attr[a], g_attr[a + 1], g_attr[a + 2]);
+    t.n1 = vec3(g_attr[a + 3], g_attr[a + 4], g_attr[a + 5]);
+    t.n2 = vec3(g_attr[a + 6], g_attr[a + 7], g_attr[a + 8]);
+    t.uv0 = vec2(g_attr[a + 9], g_attr[a + 10]);
+    t.uv1 = vec2(g_attr[a + 11], g_attr[a + 12]);
+    t.uv2 = vec2(g_attr[a + 13], g_attr[a + 14]);
+    t.mat = floatBitsToInt(g_attr[a + 15]);
+    t.object = floatBitsToInt(g_attr[a + 16]);
+    t.light = floatBitsToInt(g_attr[a + 17]);
+    t.info = KERNEL_FEATURE_HAIR != 0 ? floatBitsToInt(g_attr[a + 18]) : 0;
+    t.kind = KERNEL_FEATURE_HAIR != 0 ? floatBitsToInt(g_attr[a + 19]) : KPRIM_MESH;
+    return t;
+}
+
+int num_tris() { return floatBitsToInt(g_kfloats[KD_OFFSET + KD_NUM_TRIS]); }
+
+#define SPHERE_CANDIDATE(rq, o, d, tmax) { int sp_ = (num_tris() + rayQueryGetIntersectionPrimitiveIndexEXT(rq, false)) * 9; vec3 sc_ = vec3(g_verts[sp_], g_verts[sp_ + 1], g_verts[sp_ + 2]); float tc_ = rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT ? rayQueryGetIntersectionTEXT(rq, true) : tmax; float th_ = ksphere_intersect(o, d, sc_, g_verts[sp_ + 3], 0.0, tc_); if (th_ > 0.0) rayQueryGenerateIntersectionEXT(rq, th_); }
+
+Hit query_hit(vec3 o, vec3 d, float tmax, uint mask) {
+    rayQueryEXT rq;
+    rayQueryInitializeEXT(rq, tlas, gl_RayFlagsOpaqueEXT, mask, o, 0.0, d, tmax);
+    while (rayQueryProceedEXT(rq))
+        if (rayQueryGetIntersectionTypeEXT(rq, false) == gl_RayQueryCandidateIntersectionAABBEXT)
+            SPHERE_CANDIDATE(rq, o, d, tmax)
+    Hit h;
+    uint ct = rayQueryGetIntersectionTypeEXT(rq, true);
+    h.hit = ct == gl_RayQueryCommittedIntersectionTriangleEXT || ct == gl_RayQueryCommittedIntersectionGeneratedEXT;
+    h.t = 0.0;
+    h.prim = 0;
+    h.u = h.v = 0.0;
+    if (ct == gl_RayQueryCommittedIntersectionGeneratedEXT) {
+        h.t = rayQueryGetIntersectionTEXT(rq, true);
+        h.prim = num_tris() + rayQueryGetIntersectionPrimitiveIndexEXT(rq, true);
+    } else if (h.hit) {
+        h.t = rayQueryGetIntersectionTEXT(rq, true);
+        // an object's level, or a run of the static level: its first triangle (rt_dynamic.c)
+        uint g = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(rq, true) + rayQueryGetIntersectionGeometryIndexEXT(rq, true));
+        h.prim = int(g_geofirst[g]) + rayQueryGetIntersectionPrimitiveIndexEXT(rq, true);
+        vec2 b = rayQueryGetIntersectionBarycentricsEXT(rq, true);
+        h.u = b.x;
+        h.v = b.y;
+    }
+    return h;
+}
+
+Hit scene_intersect(int kg, vec3 o, vec3 d, float tmax) { return query_hit(o, d, tmax, 0xFFu); }
+
+bool scene_occluded(int kg, vec3 o, vec3 d, float tmax) {
+    rayQueryEXT rq;
+    rayQueryInitializeEXT(rq, tlas, gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT, 0xFF, o, 0.0, d, tmax);
+    while (rayQueryProceedEXT(rq))
+        if (rayQueryGetIntersectionTypeEXT(rq, false) == gl_RayQueryCandidateIntersectionAABBEXT)
+            SPHERE_CANDIDATE(rq, o, d, tmax)
+    return rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT;
+}
+
+// Render X's cache is not used here (KERNEL_FEATURE_RENDERX 0): its accessors only need to exist.
+uint kcache_load(int kg, int i) { return 0u; }
+uint kcache_wload(int kg, int i) { return 0u; }
+uint kcache_cas(int kg, int i, uint expected, uint desired) { return 0u; }
+uint kcache_add(int kg, int i, uint v) { return 0u; }
+// Motion blur is off in this engine (rt_engine.c clears KD_MB_FLAGS: the triangles stay where the frame has them).
+float ktime(int kg) { return 0.5; }
+void kset_time(int kg, float t) {}
+
+#include "kernel/kernel_integrator.h"
+#include "rt_cache.glsl"
+
+// --- Per-material averages (rt_scene.c evaluates every material on the CPU): what a secondary surface reflects and
+// emits, and what a shadow ray passes, without running its node program again.
+vec3 rtmat_albedo(int m) { int b = m * RTMAT_SIZE; return vec3(g_rtmat[b], g_rtmat[b + 1], g_rtmat[b + 2]); }
+vec3 rtmat_emission(int m) { int b = m * RTMAT_SIZE + 3; return vec3(g_rtmat[b], g_rtmat[b + 1], g_rtmat[b + 2]); }
+vec3 rtmat_transparent(int m) { int b = m * RTMAT_SIZE + 6; return vec3(g_rtmat[b], g_rtmat[b + 1], g_rtmat[b + 2]); }
+
+int prim_material(int prim) { return floatBitsToInt(g_attr[prim * RENDER_TRI_ATTR + 15]); }
+
+// The closure of a surface. In the module without node programs (it shows the scene while the one with them compiles)
+// a material with a program becomes its averages: a diffuse of its mean albedo, its mean emission and transparency.
+Closure rt_eval_surface(ShadingData sd) {
+#if KERNEL_FEATURE_SVM == 0
+    int b = material_base(0, sd.mat);
+    int flags = kfetch_int(0, b + KMAT_FLAGS);
+    if (kfetch_int(0, b + KMAT_SVM_SURFACE) >= 0 && (flags & KMAT_FLAG_SURFACE) != 0 && (flags & KMAT_FLAG_BLACK) == 0) {
+        Closure c = closure_empty();
+        c = closure_add_diffuse(0, c, vec3(1.0), rtmat_albedo(sd.mat), 0.0, sd.N);
+        c = closure_add_emission(c, rtmat_emission(sd.mat));
+        vec3 tr = rtmat_transparent(sd.mat);
+        if (max(tr.x, max(tr.y, tr.z)) > 0.0) c = closure_add_transparent(c, tr);
+        return c;
+    }
+#endif
+    return shader_eval_surface(0, sd, true);
+}
+
+// The volumetric fog between a point and a light (R2): its analytic transmittance (the mean density: no noise)
+KFog rt_fog_get() {
+    KFog f = fog_empty();
+    f.density = F.fog_a.x;
+    f.height = F.fog_a.y;
+    f.falloff = F.fog_a.z;
+    f.start = F.fog_a.w;
+    f.dist = F.fog_b.x;
+    f.center = F.fog_b.yzw;
+    f.albedo = F.fog_c.rgb;
+    f.g = F.fog_c.w;
+    return f;
+}
+
+float rt_fog_transmittance(vec3 o, vec3 d, float dist) {
+    if (!(F.fog_a.x > 0.0)) return 1.0;
+    return exp(-fog_tau(rt_fog_get(), o, d, min(dist, 1e7)));
+}
+
+// Visibility of a light: opaque surfaces block it, transparent ones (alpha, volume only) let their average through;
+// times the volumetric fog on the way.
+// smask: the light's shadow linking mask (light_shadow_mask: -1 every object shadows it, -2 it casts no shadows, else
+// the blocker light sets that do; the objects left out are crossed as if they were not there), as the path tracers'
+// shadow_transmittance.
+int prim_object(int prim) { return floatBitsToInt(g_attr[prim * RENDER_TRI_ATTR + 16]); }
+// Light linking: whether light li lights the receiver light set (the path tracers' LT_LINKING test)
+bool rt_light_lights(int li, int set) {
+    return !lt_flag(0, KD_FLAG_LINKING) || light_set_has(light_link_mask(0, li), set);
+}
+vec3 rt_shadow_surfaces(vec3 o, vec3 d, float dist, int smask);
+vec3 rt_shadow(vec3 o, vec3 d, float dist, int smask) {
+    return rt_shadow_surfaces(o, d, dist, smask) * rt_fog_transmittance(o, d, dist);
+}
+
+vec3 rt_shadow_surfaces(vec3 o, vec3 d, float dist, int smask) {
+    if ((F.frame.y & RTF_SHADOWS) == 0 || smask == -2) return vec3(1.0);
+    bool transparent = (kd_int(0, KD_FLAGS) & KD_FLAG_TRANSPARENT_SHADOWS) != 0, linked = smask != -1;
+    if (!transparent && !linked) return scene_occluded(0, o, d, dist) ? vec3(0.0) : vec3(1.0);
+    vec3 T = vec3(1.0);
+    int passed = 0; // transparent surfaces crossed (objects left out by shadow linking don't count)
+    for (int i = 0; i < 24; i++) {
+        Hit h = query_hit(o, d, dist, 0xFFu);
+        if (!h.hit) return T;
+        if (!linked || light_set_has(smask, object_shadow_set(0, prim_object(h.prim)))) {
+            if (!transparent) return vec3(0.0);
+            int m = prim_material(h.prim);
+            if ((material_flags(0, m) & KMAT_FLAG_SHADOW_PASS) == 0) return vec3(0.0);
+            T *= rtmat_transparent(m);
+            if (max(T.x, max(T.y, T.z)) <= 1e-4 || ++passed >= 8) return vec3(0.0);
+        }
+        vec3 P = o + d * h.t;
+        o = P + d * (1e-4 * max(1.0, max(abs(P.x), max(abs(P.y), abs(P.z)))));
+        dist -= h.t;
+    }
+    return vec3(0.0);
+}
+
+// Radiance of a light sample; emissive triangles give their material's average (no node program).
+vec3 sample_radiance(LightSample ls) {
+    if (ls.prim < 0) return ls.L;
+    return rtmat_emission(prim_material(ls.prim));
+}
+
+// Shadow origin of a light direction from a shading point (Cycles' terminator offset on smooth faces).
+vec3 shadow_origin(ShadingData sd, vec3 wi) {
+    return kd_smooth(0) ? shadow_ray_origin(0, sd, wi) : offset_ray(sd.P, sd.Ng, wi);
+}
+
+vec3 g_ls_wi, g_ls_L; // the last light sample's direction and Le * visibility / pdf (light_sample_at)
+
+// The specular lobes alone (GGX, glass) toward wi: their f, and the pdf with which the specular channel's path picks
+// that direction (lobe_sample_channel: one specular lobe by sample weight). The other side of the MIS of the emissive
+// triangles at the visible surface (direct_primary): what a reflection or a refraction finds there is the material's
+// own emission (a procedural iris under a cornea, 0.26), the light sample only the material's average.
+BsdfEval closure_eval_spec(Closure c, ShadingData sd, vec3 wi) {
+    BsdfEval r;
+    r.f = vec3(0.0);
+    r.pdf = 0.0;
+    float ts = 0.0;
+    bool geom_reflect = dot(wi, kd_smooth(0) ? sd.N : sd.Ng) > 0.0;
+    for (int i = 0; i < KMAX_LOBES; i++) {
+        if (i >= c.n) break;
+        Lobe l = g_lobes[i];
+        if (l.type != LOBE_GGX && l.type != LOBE_GLASS) continue;
+        ts += l.sample_weight;
+        Frame fr = lobe_frame(l);
+        BsdfEval e = lobe_eval_local(0, l, frame_to_local(fr, sd.wo), frame_to_local(fr, wi), geom_reflect);
+        r.f += l.weight * e.f;
+        r.pdf += l.sample_weight * e.pdf;
+    }
+    if (ts > 0.0) r.pdf /= ts;
+    return r;
+}
+
+// The selection pdf of an emissive triangle by the visible surface's RT_TRI_SAMPLES samples (direct_primary); 0 when
+// they don't run.
+float tri_select_pdf_primary(int li) {
+    int nlamps = kd_int(0, KD_NUM_LAMPS), cdf = kd_int(0, KD_CDF_OFFSET), wl = kd_int(0, KD_WORLD_LIGHT);
+    float lamp_cdf = kfetch(0, cdf + nlamps), tri_hi = wl >= 0 ? kfetch(0, cdf + wl) : 1.0;
+    if (!(tri_hi - lamp_cdf > 1e-4)) return 0.0;
+    return light_select_pdf(0, li) / (tri_hi - lamp_cdf) * float(RT_TRI_SAMPLES);
+}
+
+// One light sample at sd: its contribution through the closure (out f_contrib, BSDF * cos * Le * visibility / pdf),
+// the irradiance it gives the cell (E: Le * cos / pdf * visibility) and the solid angle pdf for MIS (0: delta).
+void light_sample_at(ShadingData sd, Closure c, int li, float sel, vec2 u, out vec3 contrib, out vec3 E, out float lpdf,
+                     out float bpdf) {
+    contrib = vec3(0.0);
+    E = vec3(0.0);
+    lpdf = 0.0;
+    bpdf = 0.0;
+    if (!(sel > 0.0)) return;
+    if (!rt_light_lights(li, object_light_set(0, sd.object))) return; // light linking: it doesn't light this object
+    LightSample ls = light_sample(0, light_fetch(0, li), sd.P, u);
+    if (!ls.valid) return;
+    float cosn = dot(sd.N, ls.wi);
+    BsdfEval e = closure_eval(0, c, sd, ls.wi);
+    bool useful = max(e.f.x, max(e.f.y, e.f.z)) > 0.0 || cosn > 0.0;
+    if (!useful) return;
+    vec3 Le = sample_radiance(ls);
+    if (max(Le.x, max(Le.y, Le.z)) <= 0.0) return;
+    vec3 vis = rt_shadow(shadow_origin(sd, ls.wi), ls.wi, ls.dist * 0.9999, light_shadow_mask(0, li));
+    if (max(vis.x, max(vis.y, vis.z)) <= 0.0) return;
+    float inv = 1.0 / (sel * (ls.pdf > 0.0 ? ls.pdf : 1.0));
+    g_ls_wi = ls.wi;
+    g_ls_L = Le * vis * inv;
+    contrib = e.f * Le * vis * inv;
+    E = Le * vis * (max(cosn, 0.0) * inv);
+    lpdf = ls.pdf * sel;
+    bpdf = e.pdf;
+}
+
+// A lamp with no light (a free slot, a deleted or hidden light: rt_dynamic.c), skipped before sampling it.
+bool lamp_dark(int li) {
+    int b = kd_int(0, KD_LIGHT_OFFSET) + li * KL_SIZE + KL_STRENGTH;
+    return g_kfloats[b] == 0.0 && g_kfloats[b + 1] == 0.0 && g_kfloats[b + 2] == 0.0;
+}
+
+// --- MegaLights: the lamps' direct light by ReSTIR DI (Bitterli et al. 2020; Unreal's MegaLights traces one shadow ray
+// per pixel the same way). A reservoir keeps one light sample (lamp, point on it) out of candidates drawn from the
+// global power CDF and from the light grid's cell of the surface (rt_dynamic.c: the lamps that light it the most), one
+// sample MIS between the two; then last frame's reservoir at the reprojected pixel and two of its neighbors are merged
+// in (their samples evaluated here again), and only the chosen sample traces a shadow ray. The target is the
+// luminance of BSDF * cos * Le over the light sample's own pdf (the integrand in lamp x sample space).
+struct Reservoir {
+    int li;
+    vec2 u;
+    float wsum, M, ph;
+    vec3 f;    // the chosen sample's BSDF * Le / pdf here (no second evaluation)
+    vec3 wi;   // and its shadow ray
+    float dist;
+};
+
+int ml_cell(vec3 P) {
+    int n = F.lights.w;
+    if (n <= 0 || F.grid.w <= 0.0) return -1;
+    ivec3 q = ivec3(floor((P - F.grid.xyz) / F.grid.w));
+    if (any(lessThan(q, ivec3(0))) || any(greaterThanEqual(q, ivec3(n)))) return -1;
+    return (q.z * n + q.y) * n + q.x;
+}
+
+#define LGRID_STRIDE 25u // count + 24 lamps (rt_dynamic.c: LGRID_K)
+
+float ml_cell_pdf(int cell, int li) {
+    if (cell < 0) return 0.0;
+    uint b = uint(cell) * LGRID_STRIDE, n = g_lgrid[b];
+    for (uint k = 0u; k < n; k++)
+        if (int(g_lgrid[b + 1u + k]) == li) return 1.0 / float(n);
+    return 0.0;
+}
+
+// The lamps' direct light by MegaLights at the visible surface; prev_px: its pixel last frame (-1: none). Writes the
+// pixel's reservoir. One loop over the sources (the new candidates, last frame's reservoir here, its neighbors) with a
+// single place that samples a light and evaluates the BSDF: in a loop inlined once instead of once per source, the
+// code stays small (the uber-shader carries it for every scene; four inlined copies made all shading 2.5x slower).
+vec3 direct_megalights(ShadingData sd, Closure c, uint seed, int si, ivec2 px, ivec2 prev_px, float prev_z, vec3 N) {
+    int nlamps = kd_int(0, KD_NUM_LAMPS), cdf = kd_int(0, KD_CDF_OFFSET);
+    float lamp_cdf = kfetch(0, cdf + nlamps);
+    Reservoir r;
+    r.li = -1;
+    r.u = vec2(0.0);
+    r.wsum = r.M = r.ph = 0.0;
+    r.f = r.wi = vec3(0.0);
+    r.dist = 0.0;
+    int cell = ml_cell(sd.P);
+    uint cb = cell >= 0 ? uint(cell) * LGRID_STRIDE : 0u, cn = cell >= 0 ? g_lgrid[cb] : 0u;
+    int mc = clamp(F.lights.y, 1, 32);
+    bool reuse = prev_px.x >= 0 && (F.frame.y & RTF_RESET) == 0;
+    // reuse capped at 20 frames' candidates (a frame whose lights changed keeps little: the old samples' lights moved)
+    float mcap = ((F.frame.y & RTF_LIGHTS_CHANGED) != 0 ? 2.0 : F.lights2.w > 0 ? float(F.lights2.w) : 4.0) * float(mc);
+    int nsrc = mc + (reuse ? 1 + F.lights.z : 0);
+    for (int k = 0; k < nsrc; k++) {
+        int li = -1;
+        vec2 u = vec2(0.0);
+        float wf = 0.0, m = 1.0, rnd;
+        if (k < mc) { // a candidate: from the light grid's cell or the power CDF (one sample MIS of the two)
+            vec2 rp = path_rng_2d(seed, si, path_dim(0, RNG_LIGHT_PICK) + 40 + k * 2);
+            if (cn > 0u && rp.x < 0.5) li = int(g_lgrid[cb + 1u + min(uint(rp.y * float(cn)), cn - 1u)]);
+            else if (lamp_cdf > 0.0) li = min(light_select(0, rp.y * lamp_cdf), nlamps - 1);
+            if (li >= 0) {
+                float pg = lamp_cdf > 0.0 ? light_select_pdf(0, li) / lamp_cdf : 0.0;
+                float psrc = cn > 0u ? 0.5 * pg + 0.5 * ml_cell_pdf(cell, li) : pg;
+                wf = psrc > 0.0 ? 1.0 / psrc : 0.0;
+            } else {
+                m = 0.0;
+            }
+            u = path_rng_2d(seed, si, path_dim(0, RNG_LIGHT) + 40 + k * 2);
+            rnd = path_rng_2d(seed, si, path_dim(0, RNG_LIGHT_PICK) + 104 + k).x;
+        } else { // last frame's reservoir here (k == mc), then neighbors of it on the same surface
+            int j = k - mc;
+            ivec2 q = prev_px;
+            float cap = mcap;
+            if (j > 0) {
+                vec2 o = path_rng_2d(seed, si, path_dim(0, RNG_LIGHT_PICK) + 122 + (j - 1) * 2) * 16.0 - 8.0;
+                q = prev_px + ivec2(o);
+                cap = mcap * 0.5;
+                if (q.x < 0 || q.y < 0 || q.x >= PREV_RES.x || q.y >= PREV_RES.y) continue;
+                float zq = imageLoad(g_gbz_prev, q).x;
+                if (zq > 1e29 || abs(zq - prev_z) > 0.05 * prev_z) continue;
+                if (dot(imageLoad(g_gbn_prev, q).xyz, N) < 0.9) continue;
+            }
+            vec4 pr = imageLoad(g_resv_prev, q);
+            li = floatBitsToInt(pr.x);
+            m = min(pr.w, cap);
+            if (li < 0 || li >= nlamps || !(m > 0.0)) continue;
+            u = unpackUnorm2x16(floatBitsToUint(pr.y));
+            wf = max(pr.z, 0.0) * m; // its W times its candidates (the sample evaluated here again)
+            rnd = path_rng_2d(seed, si, path_dim(0, RNG_LIGHT_PICK) + (j == 0 ? 120 : 130 + j - 1)).x;
+        }
+        r.M += m;
+        if (li < 0 || !(wf > 0.0)) continue;
+        if (!rt_light_lights(li, object_light_set(0, sd.object))) continue; // light linking (a candidate worth nothing)
+        // the single evaluation: the light sample, then BSDF * Le / pdf
+        LightSample ls = light_sample(0, light_fetch(0, li), sd.P, u);
+        if (!ls.valid) continue;
+        vec3 Le = sample_radiance(ls);
+        if (max(Le.x, max(Le.y, Le.z)) <= 0.0) continue;
+        vec3 f = closure_eval(0, c, sd, ls.wi).f * Le / (ls.pdf > 0.0 ? ls.pdf : 1.0);
+        float ph = rt_luma(f), w = ph * wf;
+        if (!(w > 0.0)) continue;
+        r.wsum += w;
+        if (rnd * r.wsum < w) {
+            r.li = li;
+            r.u = u;
+            r.ph = ph;
+            r.f = f;
+            r.wi = ls.wi;
+            r.dist = ls.dist;
+        }
+    }
+    vec3 L = vec3(0.0);
+    float W = r.li >= 0 && r.ph > 0.0 && r.M > 0.0 ? r.wsum / (r.M * r.ph) : 0.0;
+    if (W > 0.0) { // the one shadow ray
+        vec3 vis = rt_shadow(shadow_origin(sd, r.wi), r.wi, r.dist * 0.9999, light_shadow_mask(0, r.li));
+        L = r.f * vis * W;
+    }
+    // stored without its visibility: zeroing an occluded sample (visibility reuse) kept its M and darkened every pixel
+    // that merged it, and a shadow that moved with a light stayed in the reservoirs for frames (the shadow ray decides)
+    imageStore(g_resv, px, vec4(intBitsToFloat(r.li), uintBitsToFloat(packUnorm2x16(r.u)), W, r.M));
+    return L;
+}
+
+// Direct light at the visible surface: every analytic light (RT_SAMPLED_LIGHTS of them by power beyond
+// RT_MAX_LIGHTS, or MegaLights) plus RT_TRI_SAMPLES emissive triangles, with full weight: the indirect ray from here does
+// not count them; and the World's light (the last light, after the triangles), with MIS against the indirect ray when
+// there is one (mis_world: the World's detail, like an HDRI's sun, comes from the BSDF side on glossy surfaces).
+vec3 direct_primary(ShadingData sd, Closure c, uint seed, int si, bool mis_world, ivec2 px, ivec2 prev_px, float prev_z) {
+    int nl = kd_int(0, KD_NUM_LIGHTS), nlamps = kd_int(0, KD_NUM_LAMPS);
+    vec3 L = vec3(0.0), E, contrib;
+    float lp, bp;
+    if (nl <= 0 || !closure_has_nonsingular(c)) {
+        if ((F.frame.y & RTF_MEGALIGHTS) != 0) imageStore(g_resv, px, vec4(intBitsToFloat(-1), 0.0, 0.0, 0.0));
+        return L;
+    }
+    int cdf = kd_int(0, KD_CDF_OFFSET);
+    float lamp_cdf = kfetch(0, cdf + nlamps); // probability of picking an analytic light
+#if RT_ML
+    if ((F.frame.y & RTF_MEGALIGHTS) != 0) {
+        L += direct_megalights(sd, c, seed, si, px, prev_px, prev_z, sd.N);
+    } else
+#endif
+    if (F.lights.x <= RT_MAX_LIGHTS) { // every lamp (the free slots and dark ones skipped)
+        for (int li = 0; li < min(nlamps, F.lights2.x); li++) {
+            if (lamp_dark(li)) continue;
+            light_sample_at(sd, c, li, 1.0, path_rng_2d(seed, si, path_dim(0, RNG_LIGHT) + li * 2), contrib, E, lp, bp);
+            L += contrib;
+        }
+    } else if (lamp_cdf > 0.0) {
+        for (int k = 0; k < RT_SAMPLED_LIGHTS; k++) {
+            float u = path_rng_2d(seed, si, path_dim(0, RNG_LIGHT_PICK) + k * 2).x * lamp_cdf;
+            int li = min(light_select(0, u), nlamps - 1);
+            float sel = light_select_pdf(0, li) / lamp_cdf * float(RT_SAMPLED_LIGHTS);
+            light_sample_at(sd, c, li, sel, path_rng_2d(seed, si, path_dim(0, RNG_LIGHT) + k * 2), contrib, E, lp, bp);
+            L += contrib;
+        }
+    }
+    int wl = kd_int(0, KD_WORLD_LIGHT);
+    float tri_hi = wl >= 0 ? kfetch(0, cdf + wl) : 1.0; // the triangles' part of the CDF
+    int ntri = nl - nlamps - (wl >= 0 ? 1 : 0);
+    for (int k = 0; k < RT_TRI_SAMPLES && ntri > 0 && tri_hi - lamp_cdf > 1e-4; k++) { // emissive triangles
+        float u = lamp_cdf + path_rng_2d(seed, si, path_dim(0, RNG_LIGHT_PICK) + 16 + k * 2).x * (tri_hi - lamp_cdf);
+        int li = clamp(light_select(0, u), nlamps, nlamps + ntri - 1);
+        float sel = light_select_pdf(0, li) / (tri_hi - lamp_cdf) * float(RT_TRI_SAMPLES);
+        light_sample_at(sd, c, li, sel, path_rng_2d(seed, si, path_dim(0, RNG_LIGHT) + 18 + k * 2), contrib, E, lp, bp);
+        if (mis_world && lp > 0.0 && max(contrib.x, max(contrib.y, contrib.z)) > 0.0) { // the specular lobes' part: MIS with
+            BsdfEval es = closure_eval_spec(c, sd, g_ls_wi);                         // the path's reflection (main)
+            if (es.pdf > 0.0) contrib -= es.f * g_ls_L * (1.0 - power_heuristic(lp, es.pdf));
+        }
+        L += max(contrib, vec3(0.0));
+    }
+    for (int k = 0; k < RT_WORLD_SAMPLES && wl >= 0; k++) {
+        light_sample_at(sd, c, wl, float(RT_WORLD_SAMPLES), path_rng_2d(seed, si, path_dim(0, RNG_LIGHT) + 22 + k * 2), contrib, E,
+                        lp, bp);
+        if (mis_world && lp > 0.0) contrib *= power_heuristic(lp, bp);
+        L += contrib;
+    }
+    return L;
+}
+
+// One light picked by power at a secondary vertex.
+void direct_secondary(ShadingData sd, Closure c, uint seed, int si, int dv, out vec3 contrib, out vec3 E, out float lpdf,
+                      out float bpdf) {
+    contrib = E = vec3(0.0);
+    lpdf = bpdf = 0.0;
+    if (kd_int(0, KD_NUM_LIGHTS) <= 0) return;
+    vec2 up = path_rng_2d(seed, si, path_dim(dv, RNG_LIGHT_PICK));
+    int li = light_select(0, up.x);
+    light_sample_at(sd, c, li, light_select_pdf(0, li), path_rng_2d(seed, si, path_dim(dv, RNG_LIGHT)), contrib, E, lpdf, bpdf);
+}
+
+// Lights and suns a ray segment meets (they never block it), weighted for MIS with the BSDF pdf that made it (0:
+// singular, full weight); w_scale 0 drops them (their light already came by light sampling).
+vec3 lights_on_segment(vec3 o, vec3 d, float tmax, float mis_pdf, bool missed, int prev_set) {
+    int nlamps = kd_int(0, KD_NUM_LAMPS);
+    vec3 L = vec3(0.0);
+    for (int li = 0; li < min(nlamps, F.lights2.x); li++) {
+        if (lamp_dark(li)) continue;
+        if (!rt_light_lights(li, prev_set)) continue; // light linking: it doesn't light the surface the ray left
+        KLight l = light_fetch(0, li);
+        LightHit lh = missed ? sun_hit(0, l, o, d) : light_hit_empty();
+        LightHit lh2 = light_intersect(0, l, o, d, tmax);
+        if (lh2.hit) lh = lh2;
+        if (!lh.hit) continue;
+        float w = mis_pdf > 0.0 ? power_heuristic(mis_pdf, lh.pdf * light_select_pdf(0, li)) : 1.0;
+        L += lh.L * w;
+    }
+    return L;
+}
+
+// Picks one lobe by sample weight and samples it alone (no MIS between the lobes): its weight is f / pdf over the
+// probability of the channel it belongs to (diffuse: diffuse, translucent, subsurface, sheen; specular: glossy, glass),
+// so each channel is an unbiased estimate of its own part on the frames that sample it. Hair lobes use the closure.
+bool lobe_sample_channel(Closure c, ShadingData sd, float u_lobe, vec2 u, float u_extra, out vec3 wi, out vec3 weight,
+                         out bool diffuse, out int label) {
+    float tot = 0.0, tot_d = 0.0;
+    for (int i = 0; i < KMAX_LOBES; i++) {
+        if (i >= c.n) break;
+        Lobe l = g_lobes[i];
+        tot += l.sample_weight;
+        if (l.type != LOBE_GGX && l.type != LOBE_GLASS) tot_d += l.sample_weight;
+    }
+    if (!(tot > 0.0)) return false;
+    float x = u_lobe * tot;
+    int pick = c.n - 1;
+    for (int i = 0; i < KMAX_LOBES; i++) {
+        if (i >= c.n) break;
+        if (x < g_lobes[i].sample_weight) { pick = i; break; }
+        x -= g_lobes[i].sample_weight;
+    }
+    Lobe l = g_lobes[pick];
+    diffuse = l.type != LOBE_GGX && l.type != LOBE_GLASS;
+    float pc = diffuse ? tot_d / tot : 1.0 - tot_d / tot; // probability of this channel
+    float pl = l.sample_weight / tot;                     // of this lobe
+    if (KERNEL_FEATURE_HAIR != 0 && lobe_is_hair(l)) {
+        BsdfSample bs = closure_sample(0, c, sd, u_lobe, u, u_extra);
+        if (bs.label == LABEL_NONE) return false;
+        wi = bs.wi;
+        weight = bs.weight; // the closure's estimate (hair: the diffuse channel only)
+        diffuse = true;
+        label = bs.label;
+        return true;
+    }
+    Frame fr = lobe_frame(l);
+    vec3 wo_l = frame_to_local(fr, sd.wo);
+    LobeSample ls = lobe_sample_local(0, l, wo_l, u, u_extra);
+    if (!ls.ok) return false;
+    wi = frame_to_world(fr, ls.wi);
+    bool geom_reflect = dot(wi, sd.Ng) > 0.0;
+    if (geom_reflect != ((ls.label & LABEL_REFLECT) != 0)) return false;
+    label = ls.label;
+    if ((ls.label & LABEL_SINGULAR) != 0) {
+        weight = l.weight * ls.weight * (pc / pl);
+        return true;
+    }
+    BsdfEval e = lobe_eval_local(0, l, wo_l, ls.wi, kd_smooth(0) ? dot(wi, sd.N) > 0.0 : geom_reflect);
+    if (!(e.pdf > 0.0)) return false;
+    weight = l.weight * e.f / e.pdf * (pc / pl);
+    return true;
+}
+
+// The albedos of the two channels (rgb), to demodulate the indirect light: each lobe's weight times its reflectance
+// estimate (the sample weight over the mean weight).
+void channel_albedos(Closure c, out vec3 ad, out vec3 as_) {
+    ad = vec3(0.0);
+    as_ = vec3(0.0);
+    for (int i = 0; i < KMAX_LOBES; i++) {
+        if (i >= c.n) break;
+        Lobe l = g_lobes[i];
+        float m = (abs(l.weight.x) + abs(l.weight.y) + abs(l.weight.z)) / 3.0;
+        vec3 a = abs(l.weight) * (m > 1e-6 ? l.sample_weight / m : 0.0);
+        if (l.type == LOBE_GGX || l.type == LOBE_GLASS) as_ += a;
+        else ad += a;
+    }
+}
+
+// DLSS Ray Reconstruction's guides (RTF_RR_GUIDES, 0.11): the visible surface's true albedos, as the path tracer gives
+// them (pt.comp's guides_add): the diffuse lobes' color, the GGX and glass lobes through Karis' analytic environment
+// BRDF. channel_albedos above only demodulates the engine's own signals (a luminance per lobe, no color): as RR's guides
+// the textures' color was "light" to it and the noise of the light came back on them.
+layout(set = 0, binding = B_HITD, rgba16f) uniform writeonly image2D g_hit_d; // RR: hit distance of the first indirect
+layout(set = 0, binding = B_HITS, rgba16f) uniform writeonly image2D g_hit_s; // segment, diffuse and specular channels
+layout(set = 0, binding = B_TMP1, rgba16f) uniform writeonly image2D g_guide_d;
+layout(set = 0, binding = B_TMP5, rgba16f) uniform writeonly image2D g_guide_s;
+void guide_albedos(Closure c, vec3 N, vec3 d, out vec3 diff, out vec3 spec) {
+    diff = vec3(0.0);
+    spec = vec3(0.0);
+    float nv = clamp(abs(dot(N, d)), 1e-3, 1.0);
+    for (int i = 0; i < KMAX_LOBES; i++) {
+        if (i >= c.n) break;
+        int t = g_lobes[i].type;
+        vec3 wgt = abs(g_lobes[i].weight);
+        if (t == LOBE_GGX || t == LOBE_GLASS) {
+            float r = sqrt(sqrt(g_lobes[i].alpha_x * g_lobes[i].alpha_y));
+            vec4 q = r * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+            float a004 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y;
+            vec2 ab = vec2(-1.04, 1.04) * a004 + q.zw;
+            vec3 f0 = g_lobes[i].fresnel == FRESNEL_NONE ? vec3(1.0) : g_lobes[i].f0;
+            spec += t == LOBE_GLASS ? wgt : wgt * (f0 * ab.x + ab.y);
+        } else {
+            diff += t == LOBE_DIFFUSE || t == LOBE_SUBSURFACE ? wgt * g_lobes[i].f0 : wgt;
+        }
+    }
+    diff = min(diff, vec3(1.0));
+    spec = min(spec, vec3(1.0));
+}
+
+// Weight of the lobes sharp enough to show a reflection or refraction: those pixels trace their own path every frame.
+float sharp_fraction(Closure c) {
+    float s = 0.0, t = 0.0;
+    float amax = F.p1.x * F.p1.x;
+    for (int i = 0; i < KMAX_LOBES; i++) {
+        if (i >= c.n) break;
+        Lobe l = g_lobes[i];
+        t += l.sample_weight;
+        if ((l.type == LOBE_GGX || l.type == LOBE_GLASS) && l.alpha_x * l.alpha_y <= amax * amax) s += l.sample_weight;
+    }
+    return t > 0.0 ? s / t : 0.0;
+}
+
+bool closure_is_sharp(Closure c, int lobe) {
+    if (lobe < 0 || lobe >= c.n) return false;
+    Lobe l = g_lobes[lobe];
+    float amax = F.p1.x * F.p1.x;
+    return (l.type == LOBE_GGX || l.type == LOBE_GLASS) && l.alpha_x * l.alpha_y <= amax * amax;
+}
+
+// Trains the cache at a rough surface: the light it receives directly (E_dir, from the light sample) and one cosine
+// ray whose hit gives back its cached irradiance times its average albedo (the bounce after next). Cells the ray
+// finds empty are given their direct light now and then, so that far surfaces fill in too.
+void cache_train(ShadingData sd, vec3 E_dir, uint seed, int si, int dv) {
+    // about RTC_TRAIN_ENOUGH samples a frame per cell, chosen by the pixel's own random number (deterministic)
+    if (path_rng_2d(seed, si, path_dim(dv, RNG_VOL_LIGHT)).y >= rtc_train_probability(sd.P, sd.Ng, rtc_cell_size(sd.P))) return;
+    vec3 N = sd.N;
+    vec2 u = path_rng_2d(seed, si, path_dim(dv, RNG_PHASE));
+    Frame fr = frame_from_normal(N);
+    vec3 wi = frame_to_world(fr, sample_cos_hemisphere(u));
+    if (dot(wi, sd.Ng) <= 0.0) wi = reflect(wi, sd.Ng);
+    vec3 o = offset_ray(sd.P, sd.Ng, wi);
+    Hit h = query_hit(o, wi, K_INF, 0xFFu);
+    vec3 E_ind;
+    if (!h.hit) {
+        E_ind = kd_int(0, KD_WORLD_LIGHT) >= 0 ? vec3(0.0) : world_map_radiance(0, wi) * K_PI;
+    } else {
+        ShadingData hs = shading_setup(0, h, o, wi);
+        vec3 alb = rtmat_albedo(hs.mat);
+        float cell = rtc_cell_size(hs.P);
+        vec3 ind;
+        vec4 cd = rtc_lookup(hs.P, hs.Ng, cell, ind);
+        if (cd.w < 0.0 || path_rng_2d(seed, si, path_dim(dv, RNG_VOL_LIGHT)).x < 0.25) { // its own direct light
+            Closure hc = closure_empty();
+            hc = closure_add_diffuse(0, hc, vec3(1.0), alb, 0.0, hs.N);
+            vec3 contrib, Eh;
+            float lp, bp;
+            direct_secondary(hs, hc, seed, si, dv + 1, contrib, Eh, lp, bp);
+            rtc_add(hs.P, hs.Ng, cell, Eh, false, vec3(0.0));
+            if (cd.w < 0.0) cd.xyz = Eh;
+        }
+        E_ind = alb * (cd.xyz + ind);
+    }
+    E_ind *= rt_fog_transmittance(o, wi, h.hit ? h.t : 1e7);
+    rtc_add(sd.P, sd.Ng, rtc_cell_size(sd.P), E_dir, true, E_ind);
+}
+
+// The motion of the visible surface: its point now and last frame (the previous triangles: moving and deforming objects
+// move it), as UV now - UV then (unjittered) and its view depth then. prev_px: the pixel it was on, when that pixel saw
+// the same surface (-1: off screen or hidden then).
+vec4 surface_motion(Hit h, vec3 P, vec3 N, out ivec2 prev_px) {
+#if !RT_MV
+    prev_px = ivec2(-1);
+    return vec4(0.0, 0.0, dot(P - F.prev_pos.xyz, F.prev_fwd.xyz), 1.0);
+#endif
+    vec3 Pp = P;
+    if (h.prim < num_tris() && F.p2.w < 0.5) {
+        int b = h.prim * 9;
+        vec3 p0 = vec3(g_vprev[b], g_vprev[b + 1], g_vprev[b + 2]), p1 = vec3(g_vprev[b + 3], g_vprev[b + 4], g_vprev[b + 5]),
+             p2 = vec3(g_vprev[b + 6], g_vprev[b + 7], g_vprev[b + 8]);
+        Pp = p0 + (p1 - p0) * h.u + (p2 - p0) * h.v;
+    }
+    vec4 cc = F.vp_nj * vec4(P, 1.0), pc = F.prev_vp_nj * vec4(Pp, 1.0);
+    vec2 uv = cc.xy / max(cc.w, 1e-8) * 0.5 + 0.5, puv = pc.xy / max(pc.w, 1e-8) * 0.5 + 0.5;
+    float pz = dot(Pp - F.prev_pos.xyz, F.prev_fwd.xyz);
+    if (any(isnan(uv)) || any(isnan(puv)) || any(isinf(puv)) || isnan(pz)) { // degenerate: no motion, no history
+        prev_px = ivec2(-1);
+        return vec4(0.0, 0.0, 1e30, 1.0);
+    }
+    prev_px = ivec2(-1);
+    if (pc.w > 1e-6 && all(greaterThanEqual(puv, vec2(0.0))) && all(lessThan(puv, vec2(1.0)))) {
+        ivec2 q = min(ivec2(puv * vec2(PREV_RES)), PREV_RES - 1);
+        float zq = imageLoad(g_gbz_prev, q).x;
+        if (zq < 1e29 && abs(zq - pz) <= F.p2.y * pz + 0.002 && dot(imageLoad(g_gbn_prev, q).xyz, N) > 0.8) prev_px = q;
+    }
+    return vec4(uv - puv, pz, 1.0);
+}
+
+// Lumen's screen traces, with the hit the ray query found: the radiance a diffuse ray's hit sends back, read from last
+// frame's image where that point was visible (its depth there matches), on a surface rough enough to look the same
+// from here. Every bounce of light the image had comes with it.
+bool screen_radiance(ShadingData sd, vec3 dir, out vec3 L) {
+    L = vec3(0.0);
+    vec4 pc = F.prev_vp_nj * vec4(sd.P, 1.0);
+    if (pc.w <= 1e-6) return false;
+    vec2 uv = pc.xy / pc.w * 0.5 + 0.5;
+    if (any(lessThan(uv, vec2(0.002))) || any(greaterThan(uv, vec2(0.998)))) return false;
+    ivec2 q = min(ivec2(uv * vec2(PREV_RES)), PREV_RES - 1);
+    float z = dot(sd.P - F.prev_pos.xyz, F.prev_fwd.xyz);
+    float zq = imageLoad(g_gbz_prev, q).x;
+    if (zq > 1e29 || abs(zq - z) > F.p2.z * z + 0.01) return false;
+    vec4 nq = imageLoad(g_gbn_prev, q);
+    if (nq.w < 0.5 || dot(nq.xyz, -dir) <= 0.05 || dot(nq.xyz, sd.N) < 0.7) return false;
+    L = textureLod(g_prev_color, uv, 0.0).rgb;
+    return all(lessThan(L, vec3(1e4))) && !any(isnan(L));
+}
+
+void main() {
+    // PC.a.x 1: the indirect pass of the 2x2 blocks (one thread each: the paths of neighboring threads stay together,
+    // instead of one thread in four tracing while the others wait); 0: every pixel, its direct light (and its indirect
+    // path when RTF_INDIRECT_FULL, or when a sharp lobe needs one of its own)
+    bool blocks = PC.a.x == 1;
+    int ph = F.frame.x & 3; // the pixel of each block that traces this frame (0, 3, 1, 2: a diagonal first)
+    ivec2 pick = ph == 0 ? ivec2(0, 0) : ph == 1 ? ivec2(1, 1) : ph == 2 ? ivec2(1, 0) : ivec2(0, 1);
+    ivec2 px = blocks ? ivec2(gl_GlobalInvocationID.xy) * 2 + pick : ivec2(gl_GlobalInvocationID.xy);
+    if (px.x >= F.res.x || px.y >= F.res.y) return;
+    uint vis = imageLoad(g_vis, px).x;
+    uint seed = hash_u32(uint(px.y * F.res.x + px.x));
+    int si = F.frame.x;
+    vec3 o, d;
+    rt_camera_ray(vec2(px) + 0.5 - F.jitter.xy, o, d);
+    float dlen = length(d);
+    vec3 dn = d / dlen;
+    vec3 world = kd_vec3(0, KD_WORLD);
+    bool world_svm = world_has_program(0);
+    int world_light = kd_int(0, KD_WORLD_LIGHT);
+
+    // The visible surface: the triangle of the visibility buffer, intersected again by the pixel's ray (exact
+    // barycentrics); a particle sphere in front of it, from the sphere geometry of the TLAS.
+    Hit h;
+    h.hit = false;
+    h.t = K_INF;
+    h.prim = 0;
+    h.u = h.v = 0.0;
+    if (vis != 0u) {
+        KTriangle t = fetch_triangle(0, int(vis) - 1);
+        vec3 e1 = t.p1 - t.p0, e2 = t.p2 - t.p0, pv = cross(dn, e2);
+        float det = dot(e1, pv);
+        if (abs(det) > 1e-20) {
+            vec3 tv = o - t.p0, qv = cross(tv, e1);
+            float inv = 1.0 / det;
+            float bu = dot(tv, pv) * inv, bv = dot(dn, qv) * inv;
+            // the raster may have covered the pixel at a slightly different point: clamp into the triangle
+            bu = clamp(bu, 0.0, 1.0);
+            bv = clamp(bv, 0.0, 1.0 - bu);
+            vec3 P = t.p0 + e1 * bu + e2 * bv;
+            h.hit = true;
+            h.prim = int(vis) - 1;
+            h.u = bu;
+            h.v = bv;
+            h.t = max(dot(P - o, dn), 0.0);
+        }
+    }
+    if ((kd_int(0, KD_FLAGS) & KD_FLAG_SPHERES) != 0) {
+        Hit hs = query_hit(o, dn, h.hit ? h.t : K_INF, MASK_SPHERES);
+        if (hs.hit) h = hs;
+    }
+
+    vec3 direct = vec3(0.0), emit = vec3(0.0), ind_d = vec3(0.0), ind_s = vec3(0.0), alb_d = vec3(0.0), alb_s = vec3(0.0);
+    float has_d = 0.0, has_s = 0.0;
+    vec3 guide_d = vec3(0.5), guide_s = vec3(0.0); // RR's guides: the sky's are the defaults of NVIDIA's guide
+    bool gb_written = false;
+    ivec2 prev_px = ivec2(-1);
+    float prev_z = 0.0;
+    vec3 T = vec3(1.0);
+    bool primary = true, ind_diffuse = true, prev_singular = false;
+    float mis_pdf = 0.0, spec_pdf = 0.0, hit_dist = -1.0; // (the first indirect segment: RR's hit distance guide)
+    bool behind_glass = false, behind_glass_bounced = false; // the path went through a refraction; its one diffuse bounce
+    int vertex = 0;
+    int max_vertices = max(F.frame.w, 1) + 1;
+    int bounce = 0, transparent = 0;
+    bool gi = (F.frame.y & RTF_GI) != 0;
+    bool full = (F.frame.y & RTF_INDIRECT_FULL) != 0;
+    bool block_pixel = full || blocks;
+    float path_len = 0.0;
+
+    int prev_set = 0; // the receiver light set of the surface the ray left (light linking)
+    for (int it = 0; it < 24; it++) {
+        if (it > 0) h = query_hit(o, dn, K_INF, 0xFFu);
+        bool missed = !h.hit;
+        if (vertex == 1 && hit_dist < 0.0) hit_dist = missed ? 1e4 : h.t;
+        if (!primary && F.fog_a.x > 0.0) { // the fog on an indirect segment (the camera's: rt_vol.comp), like the path tracers':
+            float tmax = missed ? 1e7 : h.t; // a collision scatters one lamp's light (shadowed) and ends the path
+            KFog fg = rt_fog_get();
+            float tc = fog_sample(fg, o, dn, tmax, path_rng_2d(seed, si, RNG_FOG + 4 * vertex).x, fog_stream(seed, si, vertex, 0));
+            if (tc < tmax) {
+                vec3 P = o + dn * tc;
+                vec2 ul = path_rng_2d(seed, si, RNG_FOG + 4 * vertex + 2), uls = path_rng_2d(seed, si, RNG_FOG + 4 * vertex + 1);
+                int li = light_select(0, ul.x);
+                float sel = li >= 0 ? light_select_pdf(0, li) : 0.0;
+                if (sel > 0.0 && !lamp_dark(li)) {
+                    KLight l = light_fetch(0, li);
+                    LightSample ls = light_sample(0, l, P, uls);
+                    if (ls.valid && l.type != KLIGHT_BACKGROUND && rt_light_lights(li, 0)) { // the medium: light set 0
+                        vec3 Le = sample_radiance(ls);
+                        vec3 vis = rt_shadow(P, ls.wi, ls.dist * 0.9999, light_shadow_mask(0, li));
+                        vec3 add = T * F.fog_c.rgb * Le * vis * (phase_hg(dot(dn, ls.wi), F.fog_c.w) * lamp_fog_scatter(0, li) / (sel * max(ls.pdf, 1e-12)));
+                        add = clamp_contribution(0, add, 1);
+                        if (ind_diffuse) ind_d += add; else ind_s += add;
+                    }
+                }
+                break;
+            }
+        }
+        // lights on the way: from the visible surface their light came by light sampling, except after a singular
+        // lobe (a mirror, clear glass), which light sampling cannot reach
+        if (!primary) {
+            vec3 Ll = (vertex >= 2 || prev_singular) ? lights_on_segment(o, dn, missed ? K_INF : h.t, mis_pdf, missed, prev_set) : vec3(0.0);
+            vec3 add = clamp_contribution(0, T * Ll, 1);
+            if (ind_diffuse) ind_d += add; else ind_s += add;
+        }
+        // Leaving the scene: the World, the constant or its node program (shaded as a surface at the one shader site below)
+        ShadingData sd;
+        if (missed) {
+            sd = shading_setup_background(0, dn);
+        } else {
+            sd = shading_setup(0, h, o, dn);
+            if (it == 0 && h.prim >= F.view.y && h.prim < F.view.w) sd.P += lod_lift(h.prim, sd.Ng, dn);
+            path_len += h.t;
+            sd.footprint = max(kd_float(0, KD_PIXEL_BASE) + kd_float(0, KD_PIXEL_SPREAD) * path_len,
+                               1e-5 * max(1.0, max(abs(sd.P.x), max(abs(sd.P.y), abs(sd.P.z)))));
+        }
+        sd.path_flag = primary ? PATH_CAMERA : (prev_singular ? PATH_GLOSSY | PATH_SINGULAR : (ind_diffuse ? PATH_DIFFUSE : PATH_GLOSSY));
+        sd.ray_depth = bounce;
+        sd.diffuse_depth = ind_diffuse && !primary ? 1 : 0;
+        sd.glossy_depth = !ind_diffuse && !primary ? bounce : 0;
+        sd.transmission_depth = 0;
+        sd.transparent_depth = transparent;
+        Closure c = missed && !world_svm ? closure_empty() : rt_eval_surface(sd); // the only node program site
+        if (missed) {
+            vec3 Lw = world_svm ? c.emission : world;
+            // The World's light came by light sampling from the surface before: MIS (the visible surface sampled it
+            // RT_WORLD_SAMPLES times), except after a singular lobe
+            float w = 1.0;
+            if (!primary && world_light >= 0 && !prev_singular)
+                w = mis_pdf > 0.0 ? power_heuristic(mis_pdf, world_light_pdf(0, dn) * (vertex == 1 ? float(RT_WORLD_SAMPLES) :
+                                                       light_select_pdf(0, world_light))) : 0.0;
+            vec3 add = T * Lw * w;
+            if (primary) emit += add;
+            else if (ind_diffuse) ind_d += clamp_contribution(0, add, 1);
+            else ind_s += clamp_contribution(0, add, 1);
+            if (!gb_written && !blocks) {
+                imageStore(g_gbn, px, vec4(0.0, 0.0, 0.0, -1.0)); // the sky
+                imageStore(g_gbz, px, vec4(1e30));
+                vec3 far = F.cam_pos.xyz + dn * 1e6; // the sky moves with the camera's turn
+                vec4 cc = F.vp_nj * vec4(far, 1.0), pc = F.prev_vp_nj * vec4(far, 1.0);
+                vec2 m = cc.w > 1e-6 && pc.w > 1e-6 ? cc.xy / cc.w * 0.5 - pc.xy / pc.w * 0.5 : vec2(0.0);
+                imageStore(g_motion, px, vec4(m, 1e30, 0.0));
+                gb_written = true;
+            }
+            break;
+        }
+
+        if (primary) {
+            // Stochastic transparency: through with the probability of the transparent weight
+            float ptr = clamp((c.transparent.x + c.transparent.y + c.transparent.z) / 3.0, 0.0, 1.0); // the alpha left
+            if (!gb_written && ptr < 0.5) {
+                gb_written = true;
+                float rough = 1.0;
+                for (int i = 0; i < KMAX_LOBES; i++) {
+                    if (i >= c.n) break;
+                    if (g_lobes[i].type == LOBE_GGX || g_lobes[i].type == LOBE_GLASS) rough = min(rough, sqrt(sqrt(g_lobes[i].alpha_x * g_lobes[i].alpha_y)));
+                }
+                if (!blocks) {
+                    imageStore(g_gbn, px, vec4(sd.N, rough));
+                    imageStore(g_gbz, px, vec4(dot(sd.P - F.cam_pos.xyz, F.cam_fwd.xyz)));
+                    vec4 mv = surface_motion(h, sd.P, sd.N, prev_px);
+                    prev_z = mv.z;
+                    imageStore(g_motion, px, mv);
+                }
+            }
+            float uptr = path_rng_2d(seed, si, path_dim(transparent, RNG_SSS_ENTRY)).x;
+            if (ptr > 0.0 && uptr < ptr && transparent < 8) {
+                T *= c.transparent / ptr;
+                transparent++;
+                o = offset_ray(sd.P, sd.Ng, dn);
+                continue;
+            }
+            if (ptr > 0.0) T /= max(1.0 - ptr, 1e-6);
+            if (!gb_written && !blocks) {
+                imageStore(g_gbn, px, vec4(sd.N, 1.0));
+                imageStore(g_gbz, px, vec4(dot(sd.P - F.cam_pos.xyz, F.cam_fwd.xyz)));
+                vec4 mv = surface_motion(h, sd.P, sd.N, prev_px);
+                prev_z = mv.z;
+                imageStore(g_motion, px, mv);
+            }
+            gb_written = true;
+            primary = false;
+            if (!blocks) { // the block pass only traces the indirect path
+                emit += T * c.emission;
+                direct += T * direct_primary(sd, c, seed, si, gi, px, prev_px, prev_z);
+            }
+            channel_albedos(c, alb_d, alb_s);
+            alb_d *= T;
+            alb_s *= T;
+            if ((F.frame.y & RTF_RR_GUIDES) != 0) {
+                guide_albedos(c, sd.N, dn, guide_d, guide_s);
+                guide_d *= T;
+                guide_s *= T;
+            }
+            if (!gi) { // no indirect light: the world as an ambient term (a World light was sampled already)
+                if (world_light < 0) direct += T * c.albedo * world;
+                break;
+            }
+            bool sharp = sharp_fraction(c) > 0.25;
+            if (blocks && sharp && !full) return; // the pass of every pixel traced its own path
+            if (!block_pixel && !sharp) break;
+            vec3 wi, w;
+            int label;
+            if (!lobe_sample_channel(c, sd, path_rng_2d(seed, si, path_dim(0, RNG_LOBE)).x,
+                                     path_rng_2d(seed, si, path_dim(0, RNG_BSDF)),
+                                     path_rng_2d(seed, si, path_dim(0, RNG_PHASE)).x, wi, w, ind_diffuse, label))
+                break;
+            if (ind_diffuse) has_d = 1.0;
+            else has_s = 1.0;
+            T *= w;
+            prev_singular = (label & LABEL_SINGULAR) != 0;
+            behind_glass = !ind_diffuse && (label & LABEL_TRANSMIT) != 0 && (label & LABEL_TRANSPARENT) == 0; // (not hair)
+            mis_pdf = world_light >= 0 && !prev_singular ? closure_eval(0, c, sd, wi).pdf : 0.0;
+            spec_pdf = !ind_diffuse && !prev_singular ? closure_eval_spec(c, sd, wi).pdf : 0.0;
+            prev_set = lt_flag(0, KD_FLAG_LINKING) ? object_light_set(0, sd.object) : 0;
+            vertex = 1;
+            bounce = 1;
+            o = offset_ray(sd.P, sd.Ng, wi);
+            dn = wi;
+            continue;
+        }
+
+        // The first diffuse bounce: what last frame's image shows there, when it showed that point (screen traces)
+        if (RT_ST != 0 && vertex == 1 && ind_diffuse && !prev_singular && (F.frame.y & RTF_SCREEN_TRACES) != 0 && (F.frame.y & RTF_RESET) == 0) {
+            vec3 Lsc;
+            if (screen_radiance(sd, dn, Lsc)) {
+                ind_d += clamp_contribution(0, T * Lsc, 1);
+                break;
+            }
+        }
+        // A secondary surface: its emission (MIS like the path tracer from the second bounce on; from the visible
+        // surface only after a singular lobe), its direct light, then either one more sharp lobe or the cache.
+        vec3 Lv = vec3(0.0);
+        if (vertex >= 2 || prev_singular) {
+            float w = 1.0;
+            if (sd.light >= 0 && mis_pdf > 0.0)
+                w = power_heuristic(mis_pdf, light_select_pdf(0, sd.light) *
+                                                 triangle_light_pdf(light_area(0, sd.light), h.t, abs(dot(sd.Ng, dn))));
+            // light linking: an emissive mesh found by the ray lights only the receiver sets of its mask
+            if (sd.light < 0 || rt_light_lights(sd.light, prev_set)) Lv += c.emission * w;
+        } else if (sd.light < 0 || !ind_diffuse) {
+            // From the visible surface through a rough lobe: an emissive surface that is no light (never sampled) gives
+            // its emission in full; the specular channel (a glossy reflection, a rough refraction: the iris under a
+            // cornea) takes the emissive triangles with MIS against direct_primary's triangle samples (0.25 only had those,
+            // with the material's average emission: the iris of a procedural eye came out dark and speckled)
+            float w = 1.0;
+            if (sd.light >= 0) {
+                float sel = tri_select_pdf_primary(sd.light);
+                float lp = sel * triangle_light_pdf(light_area(0, sd.light), h.t, abs(dot(sd.Ng, dn)));
+                w = sel > 0.0 && lp > 0.0 ? power_heuristic(spec_pdf, lp) : 1.0;
+                if (!gi) w = 0.0; // (unreachable: without GI the path stops at the visible surface)
+            }
+            if (sd.light < 0 || rt_light_lights(sd.light, prev_set)) Lv += c.emission * w;
+        }
+        if (c.n == 0 && max(c.transparent.x, max(c.transparent.y, c.transparent.z)) > 0.0 && transparent < 8) {
+            T *= c.transparent;
+            transparent++;
+            o = offset_ray(sd.P, sd.Ng, dn);
+            vec3 add = clamp_contribution(0, T * Lv, 1);
+            if (ind_diffuse) ind_d += add; else ind_s += add;
+            continue;
+        }
+        BsdfSample bs = closure_sample(0, c, sd, path_rng_2d(seed, si, path_dim(vertex, RNG_LOBE)).x,
+                                       path_rng_2d(seed, si, path_dim(vertex, RNG_BSDF)),
+                                       path_rng_2d(seed, si, path_dim(vertex, RNG_PHASE)).x);
+        // a glossy lobe is followed only on a path that is still sharp (a reflection seen in a reflection); after a diffuse
+        // bounce its detail is blurred anyway and the cache answers for it (relatório #88: up close, skin and hair sent
+        // most indirect paths on through one more glossy bounce). Mirrors, glass and alpha always go on.
+        bool cont = vertex < max_vertices && bs.label != LABEL_NONE &&
+                    ((bs.label & (LABEL_SINGULAR | LABEL_TRANSPARENT)) != 0 || (!ind_diffuse && closure_is_sharp(c, bs.lobe)) ||
+                     (bs.label & LABEL_TRANSMIT) != 0);
+        // Behind a refraction (an iris under a cornea, a thing in a glass jar) the cache is blind: its cells are trained
+        // by rays that stop at the glass from inside, and the light reaches there only through the glass. One diffuse bounce
+        // there is traced instead (it leaves through the glass like the path tracer's; 0.25: the Foxy's iris came out black)
+        if (!cont && behind_glass && !behind_glass_bounced && int(F.p1.w) != 11 && vertex < max_vertices && bs.label != LABEL_NONE) {
+            cont = true;
+            behind_glass_bounced = true;
+        }
+        vec3 contrib, Edir;
+        float lp, bp;
+        direct_secondary(sd, c, seed, si, vertex, contrib, Edir, lp, bp);
+        if (cont && lp > 0.0) contrib *= power_heuristic(lp, bp); // the next hit may find that light too
+        Lv += contrib;
+        if (!cont) { // the cache answers for what this surface receives indirectly
+            vec3 ind;
+            vec2 j = path_rng_2d(seed, si, path_dim(vertex, RNG_RX_CACHE)) - 0.5;
+            float cell = rtc_cell_size(sd.P);
+            Frame jf = frame_from_normal(sd.Ng);
+            vec3 Pj = sd.P + (jf.t * j.x + jf.b * j.y) * cell;
+            vec4 cd = rtc_lookup(Pj, sd.Ng, cell, ind);
+            if (cd.w < 0.0) cd = rtc_lookup(sd.P, sd.Ng, cell, ind); // the jitter left the trained cells
+            if (cd.w > 0.0 && int(F.p1.w) != 10) Lv += c.albedo * ind * K_1_PI; // debug 10: one bounce only
+            cache_train(sd, Edir, seed, si, vertex);
+        }
+        vec3 add = clamp_contribution(0, T * Lv, 1);
+        if (ind_diffuse) ind_d += add;
+        else ind_s += add;
+        if (!cont) break;
+        T *= bs.weight;
+        if (!all(lessThan(abs(T), vec3(1e20))) || max(T.x, max(T.y, T.z)) <= 1e-5) break;
+        if ((bs.label & LABEL_TRANSPARENT) != 0) {
+            transparent++;
+            o = offset_ray(sd.P, sd.Ng, dn);
+            continue;
+        }
+        prev_singular = (bs.label & LABEL_SINGULAR) != 0;
+        behind_glass = behind_glass || ((bs.label & LABEL_TRANSMIT) != 0 && bs.lobe >= 0 && bs.lobe < c.n && g_lobes[bs.lobe].type == LOBE_GLASS);
+        mis_pdf = bs.pdf;
+        prev_set = lt_flag(0, KD_FLAG_LINKING) ? object_light_set(0, sd.object) : 0;
+        vertex++;
+        bounce++;
+        o = offset_ray(sd.P, sd.Ng, bs.wi);
+        dn = bs.wi;
+    }
+    if (!gb_written && !blocks) {
+        imageStore(g_gbn, px, vec4(0.0, 0.0, 0.0, -1.0));
+        imageStore(g_gbz, px, vec4(1e30));
+        imageStore(g_motion, px, vec4(0.0, 0.0, 1e30, 0.0));
+    }
+    // Demodulated indirect: the light over the albedo of its channel (the denoiser filters it without blurring
+    // textures; the composite multiplies it back)
+    vec3 dd = has_d > 0.0 ? ind_d / max(alb_d, vec3(0.02)) : vec3(0.0);
+    vec3 ds = has_s > 0.0 ? ind_s / max(alb_s, vec3(0.02)) : vec3(0.0);
+    if (any(isnan(dd)) || any(isinf(dd))) dd = vec3(0.0);
+    if (any(isnan(ds)) || any(isinf(ds))) ds = vec3(0.0);
+    if (any(isnan(direct)) || any(isinf(direct))) direct = vec3(0.0);
+    if (any(isnan(emit)) || any(isinf(emit))) emit = vec3(0.0);
+    // the light demodulated too: the denoiser filters it without blurring textures (the composite multiplies back)
+    vec3 dl = direct / max(alb_d + alb_s, vec3(0.02));
+    imageStore(g_indd, px, vec4(dd, has_d));
+    imageStore(g_inds, px, vec4(ds, has_s));
+    if (blocks) return;
+    imageStore(g_direct, px, vec4(dl, 1.0));
+    imageStore(g_emit, px, vec4(emit, float(g_vt_seen & 3u))); // alpha: the virtual textures this pixel read (rt_debug.comp)
+    imageStore(g_albd, px, vec4(alb_d, 1.0));
+    imageStore(g_albs, px, vec4(alb_s, 1.0));
+    if ((F.frame.y & RTF_RR_GUIDES) != 0) {
+        if (any(isnan(guide_d)) || any(isnan(guide_s))) guide_d = vec3(0.5), guide_s = vec3(0.0);
+        imageStore(g_guide_d, px, vec4(guide_d, 1.0));
+        imageStore(g_guide_s, px, vec4(guide_s, 1.0));
+        float hd = max(hit_dist, 0.0);
+        imageStore(g_hit_d, px, vec4(has_d > 0.0 ? hd : 0.0));
+        imageStore(g_hit_s, px, vec4(has_s > 0.0 ? hd : 0.0));
+    }
+}

@@ -1,0 +1,387 @@
+#version 450
+// Cloth / soft bodies on the GPU: the substeps of a frame (src/kernel/cloth_kernel.h has the method; cloth_solver.c
+// runs the same on the CPU). One dispatch per pass (CM_MODE, a specialization constant: one pipeline per pass):
+// PARAMS writes the substep's times into the data, BEGIN takes each vertex's inertia target and initial guess, BOUND
+// the self contacts' conservative bounds, CLUSTER / GOAL the soft body clusters' shape matching, SOLVE one color's
+// vertices into xnew, COMMIT copies them into x (Jacobi inside a color: deterministic), END the velocities.
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 64) in;
+
+layout(constant_id = 0) const int CM_MODE = 0;
+#define M_PARAMS 0
+#define M_BEGIN 1
+#define M_BOUND 2
+#define M_SOLVE 3
+#define M_COMMIT 4
+#define M_END 5
+#define M_CLUSTER 6
+#define M_GOAL 7
+#define M_CHEB 8
+#define M_DETECT 9
+#define M_SG_CLEAR 10   // the self collision grid: zero the counts
+#define M_SG_COUNT 11   // count the vertices of each bucket
+#define M_SG_SCAN1 12   // prefix sums inside blocks of 1024 buckets (64 threads x 16)
+#define M_SG_SCAN2 13   // the blocks' sums (one thread)
+#define M_SG_SCAN3 14   // the blocks' offsets added: the buckets' starts
+#define M_SG_SCATTER 15 // the vertices into their buckets
+#define M_SDETECT 16    // the self contacts of the substep
+#define M_VOL1 17       // the volume at the substep's start: sums of blocks of 1024 triangles (64 threads x 16)
+#define M_VOL2 18       // their total and the substep's pressure (one thread)
+#define M_STRAIN 19     // the strain limit: the projection of one color's vertices, in place (ck_strain_vertex)
+#define M_SCHECK 20     // the strain limit's check: a flag when some vertex has an edge over its limit
+#define M_SARGS 21      // the passes' indirect arguments from the flag (one thread; pc.first = the colors)
+
+layout(std430, set = 0, binding = 0) buffer X { vec4 g_x[]; };
+layout(std430, set = 0, binding = 1) buffer XT { vec4 g_xt[]; };
+layout(std430, set = 0, binding = 2) buffer Y { vec4 g_y[]; };
+layout(std430, set = 0, binding = 3) buffer TGT { vec4 g_tgt[]; };
+layout(std430, set = 0, binding = 4) buffer SMG { vec4 g_smg[]; };
+layout(std430, set = 0, binding = 5) buffer FD { float g_fd[]; };
+layout(std430, set = 0, binding = 6) readonly buffer IX { uint g_ix[]; };
+layout(std430, set = 0, binding = 7) buffer XNEW { vec4 g_xnew[]; };
+layout(std430, set = 0, binding = 8) buffer VEL { vec4 g_vel[]; };      // velocity
+layout(std430, set = 0, binding = 9) buffer APREV { vec4 g_aprev[]; };  // last acceleration
+layout(std430, set = 0, binding = 10) readonly buffer AEXT { vec4 g_aext[]; }; // external acceleration of the frame
+layout(std430, set = 0, binding = 11) readonly buffer TGT0 { vec4 g_tgt0[]; }; // pin targets at the frame's start
+layout(std430, set = 0, binding = 12) readonly buffer TGT1 { vec4 g_tgt1[]; }; // and end
+layout(std430, set = 0, binding = 13) readonly buffer VINFO { vec4 g_vinfo[]; }; // mass, pin stiffness, flags, air
+layout(std430, set = 0, binding = 14) readonly buffer COLORS { int g_colors[]; };
+// Soft body clusters: per cluster (start, count, mass, 0) and the 4 x 4 frame; per member its vertex and rest offset
+layout(std430, set = 0, binding = 15) readonly buffer CL { vec4 g_cl[]; };
+layout(std430, set = 0, binding = 16) buffer CLF { vec4 g_clf[]; };       // per cluster: quaternion, center (2 vec4)
+layout(std430, set = 0, binding = 17) readonly buffer CLM { vec4 g_clm[]; }; // per member: rest offset + vertex (bits), cluster (bits)
+layout(std430, set = 0, binding = 18) readonly buffer VCL { uint g_vcl[]; }; // per vertex: start (n + 1) then members
+layout(std430, set = 0, binding = 19) buffer XK { vec4 g_xk[]; };   // the last two iterates (Chebyshev)
+layout(std430, set = 0, binding = 20) buffer XK1 { vec4 g_xk1[]; };
+layout(std430, set = 0, binding = 21) readonly buffer FD4 { vec4 g_fd4[]; }; // the float data again (vec4 reads)
+// The self collision grid of the substep: per bucket its first entry (SG, buckets + 1, then a scan's padding), the
+// vertices by bucket (SV), the scatter's counters (SFILL) and the scan's block sums (SSUM)
+layout(std430, set = 0, binding = 22) buffer SG { uint g_sg[]; };
+layout(std430, set = 0, binding = 23) buffer SV { uint g_sv[]; };
+layout(std430, set = 0, binding = 24) buffer SFILL { uint g_sfill[]; };
+layout(std430, set = 0, binding = 25) buffer SSUM { uint g_ssum[]; };
+layout(std430, set = 0, binding = 26) buffer VSUM { float g_vsum[]; }; // the pressure's volume: block sums
+layout(std430, set = 0, binding = 27) buffer SARGS { uint g_sargs[]; }; // [0] flag, [1 .. colors] groups, then x y z per color
+
+layout(push_constant) uniform PC {
+    int first;     // the color's first vertex in g_colors (SOLVE / COMMIT)
+    int count;     // threads
+    int n;         // vertices
+    float h;       // the substep
+    float t0, t1;  // the substep in the frame
+    float shape_k; // soft body: the shape matching stiffness per kg
+    int clusters;
+    float w;       // Chebyshev's weight (CHEB)
+    int inplace;   // SOLVE writes x (no self contacts: no COMMIT)
+} pc;
+
+#define KERNEL_GLSL
+#include "kernel/kernel_compat.h"
+#define CK_ARG int ck
+vec3 ck_x(int ck, int i) { return g_x[i].xyz; }
+vec4 ck_xt(int ck, int i) { return g_xt[i]; }
+vec4 ck_y(int ck, int i) { return g_y[i]; }
+vec4 ck_tgt(int ck, int i) { return g_tgt[i]; }
+vec4 ck_smg(int ck, int i) { return g_smg[i]; }
+float ck_f(int ck, int i) { return g_fd[i]; }
+vec4 ck_f4(int ck, int i) { return g_fd4[i >> 2]; }
+uint ck_u(int ck, int i) { return g_ix[i]; }
+uint ck_sg(int ck, int i) { return g_sg[i]; }
+uint ck_sv(int ck, int i) { return g_sv[i]; }
+#include "kernel/cloth_kernel.h"
+
+
+vec4 quat_mul(vec4 a, vec4 b) { // (w, x, y, z) in .x .y .z .w? here: xyz = vector, w = scalar
+    return vec4(a.w * b.xyz + b.w * a.xyz + cross(a.xyz, b.xyz), a.w * b.w - dot(a.xyz, b.xyz));
+}
+vec3 quat_rot(vec4 q, vec3 v) {
+    vec3 t = 2.0 * cross(q.xyz, v);
+    return v + q.w * t + cross(q.xyz, t);
+}
+mat3 quat_mat(vec4 q) {
+    return mat3(quat_rot(q, vec3(1, 0, 0)), quat_rot(q, vec3(0, 1, 0)), quat_rot(q, vec3(0, 0, 1)));
+}
+
+shared uint s_scan[64];
+shared float s_vol[64];
+
+void main() {
+    int gid = int(gl_GlobalInvocationID.x);
+    if (CM_MODE == M_VOL1) { // pc.first: the triangle count; whole groups
+        int lid = int(gl_LocalInvocationID.x), base = gid * 16, to = int(g_fd[CKP_TRI]);
+        float acc = 0.0;
+        for (int k = 0; k < 16; k++) {
+            int t = base + k;
+            if (t >= pc.first) break;
+            int o = to + t * CKT_SIZE;
+            acc += ck_tri_volume(g_xt[floatBitsToInt(g_fd[o])].xyz, g_xt[floatBitsToInt(g_fd[o + 1])].xyz,
+                                 g_xt[floatBitsToInt(g_fd[o + 2])].xyz);
+        }
+        s_vol[lid] = acc;
+        barrier();
+        if (lid == 0) {
+            float sum = 0.0;
+            for (int k = 0; k < 64; k++) sum += s_vol[k];
+            g_vsum[gl_WorkGroupID.x] = sum;
+        }
+        return;
+    }
+    if (CM_MODE == M_VOL2) { // pc.first: the blocks
+        if (gid == 0) {
+            float v = 0.0;
+            for (int b = 0; b < pc.first; b++) v += g_vsum[b];
+            g_fd[CKP_PRESS] = ck_pressure_dp(v, g_fd[CKP_P0], g_fd[CKP_PGAIN], g_fd[CKP_V0]);
+        }
+        return;
+    }
+    if (CM_MODE == M_SG_SCAN1) { // every thread of the group reaches the barriers (count: whole groups)
+        int total = floatBitsToInt(g_fd[CKP_SMASK]) + 2; // buckets + 1
+        int lid = int(gl_LocalInvocationID.x), base = gid * 16;
+        uint run = 0u;
+        for (int k = 0; k < 16; k++)
+            if (base + k < total) {
+                run += g_sg[base + k];
+                g_sg[base + k] = run;
+            }
+        s_scan[lid] = run;
+        barrier();
+        if (lid == 0) {
+            uint acc = 0u;
+            for (int k = 0; k < 64; k++) {
+                uint v = s_scan[k];
+                s_scan[k] = acc;
+                acc += v;
+            }
+            g_ssum[gl_WorkGroupID.x] = acc;
+        }
+        barrier();
+        uint off = s_scan[lid];
+        for (int k = 0; k < 16; k++)
+            if (base + k < total) g_sg[base + k] += off;
+        return;
+    }
+    if (gid >= pc.count) return;
+    if (CM_MODE == M_SG_CLEAR) {
+        g_sg[gid] = 0u;
+        return;
+    }
+    if (CM_MODE == M_SG_COUNT) {
+        if (gid < pc.n) atomicAdd(g_sg[ck_self_bucket(0, g_xt[gid].xyz) + 1u], 1u);
+        return;
+    }
+    if (CM_MODE == M_SG_SCAN2) { // exclusive scan of the block sums (count: the blocks; one thread does it)
+        if (gid == 0) {
+            uint acc = 0u;
+            for (int b = 0; b < pc.first; b++) {
+                uint v = g_ssum[b];
+                g_ssum[b] = acc;
+                acc += v;
+            }
+        }
+        return;
+    }
+    if (CM_MODE == M_SG_SCAN3) { // count: buckets + 1
+        uint v = g_sg[gid] + g_ssum[gid >> 10];
+        g_sg[gid] = v;
+        if (gid < pc.count - 1) g_sfill[gid] = v;
+        return;
+    }
+    if (CM_MODE == M_SG_SCATTER) {
+        uint k = atomicAdd(g_sfill[ck_self_bucket(0, g_xt[gid].xyz)], 1u);
+        g_sv[k] = uint(gid);
+        return;
+    }
+    if (CM_MODE == M_SDETECT) { // the self contacts of the substep (cloth_solver.c self_detect_chunk)
+        int i = gid;
+        CkSelfDetect d = ck_detect_self(0, i);
+        int dt[CKV_SLOTS] = int[CKV_SLOTS](d.t0, d.t1, d.t2, d.t3);
+        float dd[CKV_SLOTS] = float[CKV_SLOTS](d.d0, d.d1, d.d2, d.d3);
+        float ds[CKV_SLOTS] = float[CKV_SLOTS](d.s0, d.s1, d.s2, d.s3);
+        int so = int(g_fd[CKP_SSLOT]) + i * CKV_SLOTS * CKV_SIZE;
+        float kappa = g_fd[CKP_KAPPA];
+        for (int k = 0; k < CKV_SLOTS; k++) {
+            int o = so + k * CKV_SIZE;
+            g_fd[o] = intBitsToFloat(dt[k]);
+            if (dt[k] < 0) continue;
+            g_fd[o + 1] = kappa * g_xt[i].w + g_fd[int(g_fd[CKP_VKC]) + i];
+            g_fd[o + 2] = ds[k];
+            g_fd[o + 3] = dd[k];
+        }
+        return;
+    }
+    if (CM_MODE == M_PARAMS) {
+        g_fd[CKP_T0] = pc.t0;
+        g_fd[CKP_T1] = pc.t1;
+        return;
+    }
+    if (CM_MODE == M_BEGIN) {
+        int i = gid;
+        vec4 info = g_vinfo[i];
+        vec3 xi = g_x[i].xyz;
+        bool is_fixed = (floatBitsToInt(info.z) & CVF_FIXED) != 0;
+        vec3 tg = vec3(0.0);
+        if (info.y > 0.0 || is_fixed) tg = mix(g_tgt0[i].xyz, g_tgt1[i].xyz, pc.t1);
+        if (is_fixed) {
+            g_xt[i] = vec4(xi, 0.0);
+            g_x[i] = vec4(tg, 0.0);
+            g_y[i] = vec4(tg, 0.0);
+            g_tgt[i] = vec4(0.0);
+            g_xk[i] = g_x[i];
+            g_xk1[i] = g_x[i];
+            return;
+        }
+        g_tgt[i] = vec4(tg, info.y);
+        vec3 v = g_vel[i].xyz, a = g_aext[i].xyz;
+        float h = pc.h;
+        g_xt[i] = vec4(xi, info.x);
+        g_y[i] = vec4(xi + v * h + a * (h * h), info.w);
+        float al = length(a);
+        float f = 0.0;
+        if (al > 1e-9) f = clamp(dot(g_aprev[i].xyz, a) / (al * al), 0.0, 1.0);
+        g_x[i] = vec4(xi + v * h + a * (h * h * f), 0.0);
+        g_xk[i] = g_x[i];
+        g_xk1[i] = g_x[i];
+        return;
+    }
+    if (CM_MODE == M_DETECT) { // the collider contacts of the substep (cloth_solver.c detect_chunk)
+        int i = gid;
+        CkDetect d = ck_detect_vertex(0, i);
+        int co = int(g_fd[CKP_CONTACT]) + i * CKC_SLOTS * CKC_SIZE;
+        int tr[3] = int[3](d.t0, d.t1, d.t2);
+        float sd[3] = float[3](d.s0, d.s1, d.s2);
+        float dd[3] = float[3](d.d0, d.d1, d.d2);
+        float kappa = g_fd[CKP_KAPPA];
+        for (int k = 0; k < CKC_SLOTS; k++) {
+            int o = co + k * CKC_SIZE;
+            g_fd[o] = intBitsToFloat(tr[k]);
+            if (tr[k] < 0) continue;
+            int l = int(g_fd[CKP_COLL]) + tr[k] * CKL_SIZE;
+            g_fd[o + 1] = sd[k];
+            g_fd[o + 2] = g_fd[CKP_CDIST] + g_fd[l + 24];
+            g_fd[o + 3] = g_fd[l + 26];
+            g_fd[o + 4] = kappa * g_xt[i].w + g_fd[int(g_fd[CKP_VKC]) + i];
+            g_fd[o + 5] = dd[k];
+        }
+        return;
+    }
+    if (CM_MODE == M_BOUND) {
+        int bo = int(g_fd[CKP_BOUND]);
+        if (bo > 0) g_fd[bo + gid] = ck_vertex_bound(0, gid);
+        return;
+    }
+    if (CM_MODE == M_SOLVE) {
+        int v = g_colors[pc.first + gid];
+        vec4 r = vec4(ck_solve_vertex(0, v), 0.0);
+        if (pc.inplace != 0) g_x[v] = r;
+        else g_xnew[v] = r;
+        return;
+    }
+    if (CM_MODE == M_COMMIT) {
+        int v = g_colors[pc.first + gid];
+        g_x[v] = g_xnew[v];
+        return;
+    }
+    if (CM_MODE == M_STRAIN) { // one color, in place (no two of its vertices share an edge)
+        int v = g_colors[pc.first + gid];
+        g_x[v] = vec4(ck_strain_vertex(0, v), 0.0);
+        return;
+    }
+    if (CM_MODE == M_SCHECK) {
+        if (ck_strain_violated(0, gid)) atomicOr(g_sargs[0], 1u);
+        return;
+    }
+    if (CM_MODE == M_SARGS) {
+        int nc = pc.first;
+        bool on = g_sargs[0] != 0u;
+        for (int c = 0; c < nc; c++) {
+            g_sargs[1 + nc + 3 * c] = on ? g_sargs[1 + c] : 0u;
+            g_sargs[2 + nc + 3 * c] = 1u;
+            g_sargs[3 + nc + 3 * c] = 1u;
+        }
+        g_sargs[0] = 0u;
+        return;
+    }
+    if (CM_MODE == M_END) {
+        int i = gid;
+        vec3 v = (g_x[i].xyz - g_xt[i].xyz) / pc.h;
+        float vl = length(v);
+        if (vl > 200.0) v *= 200.0 / vl;
+        bool is_fixed = (floatBitsToInt(g_vinfo[i].z) & CVF_FIXED) != 0;
+        if (!is_fixed && g_fd[CKP_CGRID] > 0.0) v = ck_contact_velocity(0, i, g_x[i].xyz, v, g_vel[i].xyz + g_aext[i].xyz * pc.h, pc.h, g_fd[CKP_CDAMP]);
+        if (!is_fixed) g_aprev[i] = vec4((v - g_vel[i].xyz) / pc.h, 0.0);
+        g_vel[i] = vec4(v, 0.0);
+        return;
+    }
+    if (CM_MODE == M_CHEB) { // x <- w (x - x_{k-1}) + x_{k-1}, inside the trust region and the bound (cloth_solver.c cheb_chunk)
+        int i = gid;
+        vec4 xn = g_x[i];
+        bool is_fixed = (floatBitsToInt(g_vinfo[i].z) & CVF_FIXED) != 0;
+        if (!is_fixed && pc.w != 1.0) {
+            vec3 r = g_xk1[i].xyz + pc.w * (xn.xyz - g_xk1[i].xyz);
+            int so = int(g_fd[CKP_STEP]);
+            if (so > 0) {
+                vec3 e = r - xn.xyz;
+                float el = length(e), lim = g_fd[so + i];
+                if (el > lim) r = xn.xyz + e * (lim / el);
+            }
+            int bo = int(g_fd[CKP_BOUND]);
+            if (bo > 0 && g_fd[bo + i] > 0.0) {
+                vec3 d = r - g_xt[i].xyz;
+                float l = length(d), bd = g_fd[bo + i];
+                if (l > bd) r = g_xt[i].xyz + d * (bd / l);
+            }
+            g_x[i] = vec4(r, 0.0);
+        }
+        g_xk1[i] = g_xk[i];
+        g_xk[i] = g_x[i];
+        return;
+    }
+    if (CM_MODE == M_CLUSTER) { // one cluster: center of mass, rotation (Mueller et al. 2016, warm started)
+        int c = gid;
+        vec4 cl = g_cl[c];
+        int s0 = floatBitsToInt(cl.x), cnt = floatBitsToInt(cl.y);
+        vec3 cm = vec3(0.0);
+        for (int q = s0; q < s0 + cnt; q++) {
+            int v = floatBitsToInt(g_clm[q * 2].w);
+            cm += g_x[v].xyz * g_vinfo[v].x;
+        }
+        cm /= cl.z;
+        mat3 A = mat3(0.0);
+        for (int q = s0; q < s0 + cnt; q++) {
+            int v = floatBitsToInt(g_clm[q * 2].w);
+            vec3 p = (g_x[v].xyz - cm) * g_vinfo[v].x;
+            A += outerProduct(p, g_clm[q * 2].xyz);
+        }
+        vec4 q = g_clf[c * 2];
+        for (int it = 0; it < 4; it++) {
+            mat3 R = quat_mat(q);
+            vec3 om = cross(R[0], A[0]) + cross(R[1], A[1]) + cross(R[2], A[2]);
+            om /= abs(dot(R[0], A[0]) + dot(R[1], A[1]) + dot(R[2], A[2])) + 1e-9;
+            float w = length(om);
+            if (w < 1e-9) break;
+            vec3 ax = om / w;
+            q = normalize(quat_mul(vec4(ax * sin(0.5 * w), cos(0.5 * w)), q));
+        }
+        g_clf[c * 2] = q;
+        g_clf[c * 2 + 1] = vec4(cm, 0.0);
+        return;
+    }
+    if (CM_MODE == M_GOAL) {
+        int i = gid;
+        uint k0 = g_vcl[i], k1 = g_vcl[i + 1];
+        if (k1 <= k0) {
+            g_smg[i] = vec4(0.0);
+            return;
+        }
+        vec3 g = vec3(0.0);
+        for (uint k = k0; k < k1; k++) {
+            int q = int(g_vcl[pc.n + 1 + k]);
+            int c = floatBitsToInt(g_clm[q * 2 + 1].x);
+            g += g_clf[c * 2 + 1].xyz + quat_rot(g_clf[c * 2], g_clm[q * 2].xyz);
+        }
+        g /= float(k1 - k0);
+        g_smg[i] = vec4(g, pc.shape_k * g_vinfo[i].x);
+        return;
+    }
+}

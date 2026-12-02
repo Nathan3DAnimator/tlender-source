@@ -1,0 +1,48 @@
+#version 460
+// Real-time engine: resolves the radiance cache (rt_cache.glsl) after the frame's paths added to it: each cell's new
+// samples join a moving average over frames (fast while a final render warms up, so that the bounces build up in a
+// few frames; slower afterwards, which keeps it still), and cells nobody touched for a while are freed.
+#extension GL_GOOGLE_include_directive : require
+#include "rt_common.glsl"
+
+layout(local_size_x = 64) in;
+layout(std430, set = 0, binding = B_RCACHE) buffer RCache { uint g_rc[]; };
+
+#include "rt_cache.glsl"
+
+void blend(uint e, uint sum, uint cnt, uint val, uint hist, float amin) {
+    uint n = g_rc[e + cnt];
+    if (n == 0u) return;
+    vec3 m = vec3(float(g_rc[e + sum]), float(g_rc[e + sum + 1u]), float(g_rc[e + sum + 2u])) / (float(n) * RTC_SCALE);
+    float h = uintBitsToFloat(g_rc[e + hist]);
+    float hn = min(h + 1.0, 1000.0);
+    float a = max(1.0 / hn, amin);
+    vec3 o = h > 0.0 ? mix(uintBitsToFloat(uvec3(g_rc[e + val], g_rc[e + val + 1u], g_rc[e + val + 2u])), m, a) : m;
+    g_rc[e + val] = floatBitsToUint(o.x);
+    g_rc[e + val + 1u] = floatBitsToUint(o.y);
+    g_rc[e + val + 2u] = floatBitsToUint(o.z);
+    g_rc[e + hist] = floatBitsToUint(hn);
+    g_rc[e + sum] = g_rc[e + sum + 1u] = g_rc[e + sum + 2u] = 0u;
+    g_rc[e + cnt] = 0u;
+}
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= uint(PC.a.w)) return;
+    uint e = i * RTC_STRIDE;
+    if (g_rc[e] == 0u) return;
+    if (PC.a.x != 0) { // a new scene: everything goes
+        for (uint k = 0u; k < RTC_STRIDE; k++) g_rc[e + k] = 0u;
+        return;
+    }
+    g_rc[e + 18u] = g_rc[e + 9u]; // this frame's training samples: the next frame's training rate (rt_cache.glsl)
+    if (g_rc[e + 5u] == 0u && g_rc[e + 9u] == 0u) {
+        if (uint(F.frame.x) - g_rc[e + 1u] > 240u) // unused for a few seconds: free
+            for (uint k = 0u; k < RTC_STRIDE; k++) g_rc[e + k] = 0u;
+        return;
+    }
+    float amin = (F.frame.y & RTF_WARMUP) != 0 || PC.a.y != 0 ? 0.35 : (F.frame.y & (RTF_STATIC | RTF_CAMERA_ONLY)) != 0 ? 0.06 : 0.12;
+    // (only the camera moving changes no light in the world: the slow average, as a still view)
+    blend(e, 2u, 5u, 10u, 16u, amin);
+    blend(e, 6u, 9u, 13u, 17u, amin);
+}

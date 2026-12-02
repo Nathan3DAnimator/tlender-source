@@ -1,0 +1,8 @@
+strip Hit|stereo_f32.wav|stereo_f32.wav|3|40.000000|0.000000|0.000000|40.000000|48.000000|1.500000|0.000000|1|0
+strip Music|stereo_s16.flac|stereo_s16.flac|1|1.000000|0.000000|2.000000|1.000000|6.000000|1.000000|0.000000|0|1
+strip Voice|mono_s16.wav|mono_s16.wav|2|10.000000|1.000000|0.000000|11.000000|18.000000|0.500000|-0.300000|0|0
+channel 1|Channel 1|0|1
+channel 2|Dialogue|0|0
+channel 3|Channel 3|1|0
+scene 1 120 24.000000 1 1
+audio 0.800000 AUDIO_SYNC

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: Press Pull (desenho próprio, tools/gen_maya_icons.py) -->
+  <polygon points="6,17 16,22 16,30 6,25" fill="#8db4d6" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/><polygon points="16,22 26,17 26,25 16,30" fill="#5b84ab" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/><polygon points="16,12 26,17 16,22 6,17" fill="#c4dbef" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="6,15.5 16,10.5 26,15.5 16,20.5" fill="#f5c842" stroke="#c99a1a" stroke-width="0.8" stroke-linejoin="round"/>
+  <line x1="16" y1="7.75" x2="16" y2="4.7" stroke="#f08a2c" stroke-width="1.8" stroke-linecap="round"/><polygon points="16,1.5 17.92,4.7 14.08,4.7" fill="#f08a2c"/><line x1="16" y1="7.75" x2="16" y2="10.8" stroke="#f08a2c" stroke-width="1.8" stroke-linecap="round"/><polygon points="16,14 14.08,10.8 17.92,10.8" fill="#f08a2c"/>
+</svg>

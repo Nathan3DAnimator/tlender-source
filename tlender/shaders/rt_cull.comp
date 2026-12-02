@@ -1,0 +1,120 @@
+#version 460
+// Real-time engine: GPU-driven cluster culling (rt_engine.c), two passes like Nanite's: the clusters visible last
+// frame are drawn first; the HZB of that depth then tests the others, and the ones it doesn't hide are drawn too; at
+// the end every cluster is tested against the final HZB, which says what the next frame starts with.
+#extension GL_GOOGLE_include_directive : require
+#include "rt_common.glsl"
+
+layout(local_size_x = 64) in;
+layout(std430, set = 0, binding = B_CLUSTERS) readonly buffer Clusters { uint g_clusters[]; };
+layout(std430, set = 0, binding = B_CULL) buffer Cull { uint g_cull[]; };
+layout(set = 0, binding = B_HIZ, r32f) uniform readonly image2D g_hiz[RT_HIZ_MIPS];
+layout(std430, set = 0, binding = B_ATTR) readonly buffer Attr { float g_attr[]; };
+layout(std430, set = 0, binding = B_XFORM) readonly buffer Xform { float g_xf[]; }; // 48 per object: [22] hidden
+layout(std430, set = 0, binding = B_LOD) readonly buffer Lod { float g_lod[]; }; // 12 per cluster (rt_lod.c)
+
+// An error of the LOD hierarchy in pixels: from its sphere (moved with its object since the conversion), at the sphere's
+// nearest point (a bigger sphere is nearer: a parent never projects smaller than its children).
+float lod_pixels(uint b, float err, int obj) {
+    vec3 c = vec3(g_lod[b], g_lod[b + 1u], g_lod[b + 2u]);
+    float r = g_lod[b + 3u], s = 1.0;
+    if (obj >= 0) {
+        int x = obj * 48;
+        vec3 r0 = vec3(g_xf[x], g_xf[x + 1], g_xf[x + 2]), r1 = vec3(g_xf[x + 4], g_xf[x + 5], g_xf[x + 6]);
+        vec3 r2 = vec3(g_xf[x + 8], g_xf[x + 9], g_xf[x + 10]);
+        c = vec3(dot(r0, c) + g_xf[x + 3], dot(r1, c) + g_xf[x + 7], dot(r2, c) + g_xf[x + 11]);
+        s = sqrt(max(max(dot(vec3(r0.x, r1.x, r2.x), vec3(r0.x, r1.x, r2.x)), dot(vec3(r0.y, r1.y, r2.y), vec3(r0.y, r1.y, r2.y))),
+                     dot(vec3(r0.z, r1.z, r2.z), vec3(r0.z, r1.z, r2.z))));
+    }
+    if (F.cam_pos.w > 0.5) return err * s * F.lod.x;
+    float d = max(distance(F.cam_pos.xyz, c) - r * s, F.cam_up.w);
+    return err * s * F.lod.x / d;
+}
+
+// The cluster is in the cut of the LOD hierarchy: its own error under the threshold, its parent's over it (siblings share
+// both values: a group is drawn whole at one level or the other). Off: the leaves only.
+bool lod_selected(uint c, int obj) {
+    uint b = c * 12u;
+    float e0 = g_lod[b + 4u], e1 = g_lod[b + 9u];
+    if (F.lod.z < 0.5) return e0 <= 0.0 && g_lod[b + 10u] < 0.5;
+    if (e0 > 0.0 && lod_pixels(b, e0, obj) > F.lod.y) return false;
+    return e1 >= 1e29 || lod_pixels(b + 5u, e1, obj) > F.lod.y;
+}
+
+// A cluster of a hidden or deleted object (rt_dynamic.c: its instance is off too).
+bool cluster_hidden(uint c) {
+    uint f = g_clusters[c * 8u + 6u];
+    int obj = floatBitsToInt(g_attr[f * 20u + 16u]);
+    return obj >= 0 && g_xf[obj * 48 + 22] > 0.5;
+}
+
+#define CULL_LIST 16
+#define MODE_FIRST 1  // clusters visible last frame, frustum only
+#define MODE_SECOND 2 // the rest, frustum + HZB
+#define MODE_FINAL 3  // visibility bits for the next frame
+
+// Outside the frustum, or hidden behind the HZB (hzb: test it). Reverse Z: bigger is nearer, the HZB keeps the farthest.
+bool cluster_visible(uint c, bool hzb) {
+    vec3 lo = uintBitsToFloat(uvec3(g_clusters[c * 8u], g_clusters[c * 8u + 1u], g_clusters[c * 8u + 2u]));
+    vec3 hi = uintBitsToFloat(uvec3(g_clusters[c * 8u + 3u], g_clusters[c * 8u + 4u], g_clusters[c * 8u + 5u]));
+    if (g_clusters[c * 8u + 7u] == 0u || cluster_hidden(c)) return false;
+    if (!lod_selected(c, floatBitsToInt(g_attr[g_clusters[c * 8u + 6u] * 20u + 16u]))) return false;
+    bool ox0 = true, ox1 = true, oy0 = true, oy1 = true; // every corner left, right, above, below
+    vec2 smin = vec2(1e30), smax = vec2(-1e30);
+    float zmax = 0.0;
+    bool behind = false;
+    for (int k = 0; k < 8; k++) {
+        vec3 p = vec3((k & 1) != 0 ? hi.x : lo.x, (k & 2) != 0 ? hi.y : lo.y, (k & 4) != 0 ? hi.z : lo.z);
+        vec4 q = F.vp_nj * vec4(p, 1.0);
+        ox0 = ox0 && q.x < -q.w;
+        ox1 = ox1 && q.x > q.w;
+        oy0 = oy0 && q.y < -q.w;
+        oy1 = oy1 && q.y > q.w;
+        if (q.w <= 1e-5) { behind = true; continue; }
+        vec2 s = (q.xy / q.w * 0.5 + 0.5) * vec2(F.res.xy);
+        smin = min(smin, s);
+        smax = max(smax, s);
+        zmax = max(zmax, q.z / q.w);
+    }
+    if (behind) return true; // crosses the camera plane: the clip tests above are not reliable
+    if (ox0 || ox1 || oy0 || oy1) return false;
+    if (!hzb || behind) return true;
+    smin = clamp(floor(smin) - 1.0, vec2(0.0), vec2(F.res.xy) - 1.0);
+    smax = clamp(ceil(smax) + 1.0, vec2(0.0), vec2(F.res.xy) - 1.0);
+    vec2 ext = smax - smin + 1.0;
+    int level = clamp(int(ceil(log2(max(max(ext.x, ext.y), 1.0)))), 0, RT_HIZ_MIPS - 1);
+    ivec2 size = imageSize(g_hiz[level]);
+    ivec2 a = min(ivec2(smin) >> level, size - 1), b = min(ivec2(smax) >> level, size - 1);
+    float far = 1e30;
+    for (int y = a.y; y <= b.y; y++)
+        for (int x = a.x; x <= b.x; x++) far = min(far, imageLoad(g_hiz[level], ivec2(x, y)).x);
+    return zmax >= far;
+}
+
+void main() {
+    uint c = gl_GlobalInvocationID.x;
+    uint n = uint(PC.a.y);
+    if (c >= n) return;
+    uint bits = CULL_LIST + 2u * n, drawn = bits + (n + 31u) / 32u;
+    uint mask = 1u << (c & 31u);
+    int mode = PC.a.x;
+    if (mode == MODE_FIRST) {
+        bool was = (g_cull[bits + c / 32u] & mask) != 0u;
+        if (was && cluster_visible(c, false)) {
+            uint i = atomicAdd(g_cull[1], 1u);
+            g_cull[CULL_LIST + i] = c;
+            atomicAdd(g_cull[8], g_clusters[c * 8u + 7u]);
+            atomicOr(g_cull[drawn + c / 32u], mask);
+        }
+    } else if (mode == MODE_SECOND) {
+        if ((g_cull[drawn + c / 32u] & mask) == 0u && cluster_visible(c, true)) {
+            uint i = atomicAdd(g_cull[5], 1u);
+            g_cull[CULL_LIST + n + i] = c;
+            atomicAdd(g_cull[8], g_clusters[c * 8u + 7u]);
+        }
+    } else {
+        if (cluster_visible(c, true)) atomicOr(g_cull[bits + c / 32u], mask);
+        else atomicAnd(g_cull[bits + c / 32u], ~mask);
+        atomicAnd(g_cull[drawn + c / 32u], ~mask);
+    }
+}

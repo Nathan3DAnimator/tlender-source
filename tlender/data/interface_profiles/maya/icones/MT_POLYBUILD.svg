@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: Poly Build (desenho próprio, tools/gen_maya_icons.py) -->
+  <polygon points="4,24 10,10 20,12 17,26" fill="#c4dbef" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="20,12 28,18 17,26" fill="#f5c842" stroke="#c99a1a" stroke-width="0.8" stroke-linejoin="round"/>
+  <circle cx="28" cy="18" r="2.2" fill="#f08a2c" stroke="#1b2430" stroke-width="0.8"/>
+  <line x1="25" y1="4" x2="25" y2="10" stroke="#6cc04a" stroke-width="2" stroke-linecap="round"/>
+  <line x1="22" y1="7" x2="28" y2="7" stroke="#6cc04a" stroke-width="2" stroke-linecap="round"/>
+</svg>

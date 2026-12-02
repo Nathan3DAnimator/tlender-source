@@ -1,0 +1,13 @@
+# file frames channels rate (what Blender's aud decodes, in <file>.ref.wav)
+mono_u8.wav 14172 1 44100
+mono_s16.wav 14172 1 44100
+stereo_s24.wav 14172 2 44100
+stereo_f32.wav 14172 2 44100
+mono_s16.flac 13230 1 44100
+stereo_s16.flac 13230 2 44100
+stereo_s24.flac 13230 2 44100
+stereo.mp3 13230 2 44100
+mono.mp3 13230 1 44100
+stereo.ogg 13312 2 44100
+stereo.aac 14336 2 44100
+stereo_opus.ogg 14400 2 48000

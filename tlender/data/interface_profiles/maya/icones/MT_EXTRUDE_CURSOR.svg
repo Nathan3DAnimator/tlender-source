@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: extrudar até o cursor (desenho próprio, tools/gen_maya_icons.py) -->
+  <polygon points="4,17 12,21 12,29 4,25" fill="#8db4d6" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/><polygon points="12,21 20,17 20,25 12,29" fill="#5b84ab" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/><polygon points="12,13 20,17 12,21 4,17" fill="#c4dbef" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <line x1="12" y1="13" x2="23" y2="7" stroke="#f08a2c" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="25" cy="6" r="4" fill="none" stroke="#e04848" stroke-width="1.4"/>
+  <line x1="25" y1="1" x2="25" y2="11" stroke="#1b2430" stroke-width="0.9" stroke-linecap="round"/>
+  <line x1="20" y1="6" x2="30" y2="6" stroke="#1b2430" stroke-width="0.9" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,19 @@
+# Deploy: npx wrangler deploy (de dentro desta pasta). Os segredos (GITHUB_TOKEN, APP_KEY, STATS_TOKEN) ficam no
+# Cloudflare (wrangler secret put) e não mudam com o deploy.
+name = "tlender-relay"
+main = "worker.js"
+compatibility_date = "2025-11-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+REPO = "NathanLourencoPeixoto/tlender-reports"
+
+[[kv_namespaces]]
+binding = "RATE"
+id = "f9d0d94c1a864178a13d1cae19c58b1b"
+
+[[d1_databases]]
+binding = "USO"
+database_name = "tlender-uso"
+database_id = "8961b129-0506-40a6-ab3e-d535852b4862"

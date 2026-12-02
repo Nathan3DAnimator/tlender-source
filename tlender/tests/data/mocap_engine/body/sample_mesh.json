@@ -1,0 +1,6 @@
+{
+"version": 1,
+"asset": "sample-lbs.npz",
+"frames_file": "sample-source.npy",
+"frames": 10
+}

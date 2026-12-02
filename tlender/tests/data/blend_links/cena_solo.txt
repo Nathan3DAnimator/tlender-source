@@ -1,0 +1,7 @@
+blender 5.3.0 Beta
+material_linked 1
+action_linked 1
+corpo_parent -
+modifier_rig_override 1
+saltador_z_21 2.000000
+top 0.200000 -0.565686 1.848528

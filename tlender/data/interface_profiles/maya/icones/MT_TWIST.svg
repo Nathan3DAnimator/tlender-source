@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: twist (torcer) (desenho próprio, tools/gen_maya_icons.py) -->
+  <polygon points="9,28 23,28 21,4 11,4" fill="#c4dbef" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <path d="M9 22 Q16 26 23 19" fill="none" stroke="#f08a2c" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M10 15 Q16 19 22 12" fill="none" stroke="#f08a2c" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M10.5 8 Q16 11 21.5 6" fill="none" stroke="#f08a2c" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="25" y1="10" x2="26.77" y2="7.06" stroke="#f2f2f2" stroke-width="1.2" stroke-linecap="round"/><polygon points="28,5 28,7.8 25.53,6.32" fill="#f2f2f2"/>
+</svg>

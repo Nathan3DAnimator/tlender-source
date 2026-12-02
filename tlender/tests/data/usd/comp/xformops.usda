@@ -1,0 +1,114 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+    metersPerUnit = 0.01
+    upAxis = "Y"
+    startTimeCode = 1
+    endTimeCode = 10
+    timeCodesPerSecond = 24
+    framesPerSecond = 24
+)
+
+def Xform "World"
+{
+    double3 xformOp:translate = (10, 20, 30)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+
+    def Xform "Ops"
+    {
+        float3 xformOp:translate = (1, 2, 3)
+        float xformOp:rotateX = 30
+        float xformOp:rotateY = -45
+        float xformOp:rotateZ = 60
+        float3 xformOp:scale = (2, 3, 4)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZ", "xformOp:rotateY", "xformOp:rotateX", "xformOp:scale"]
+    }
+
+    def Xform "RotXYZ"
+    {
+        float3 xformOp:rotateXYZ = (10, 20, 30)
+        uniform token[] xformOpOrder = ["xformOp:rotateXYZ"]
+    }
+
+    def Xform "RotXZY"
+    {
+        float3 xformOp:rotateXZY = (10, 20, 30)
+        uniform token[] xformOpOrder = ["xformOp:rotateXZY"]
+    }
+
+    def Xform "RotYXZ"
+    {
+        float3 xformOp:rotateYXZ = (10, 20, 30)
+        uniform token[] xformOpOrder = ["xformOp:rotateYXZ"]
+    }
+
+    def Xform "RotYZX"
+    {
+        float3 xformOp:rotateYZX = (10, 20, 30)
+        uniform token[] xformOpOrder = ["xformOp:rotateYZX"]
+    }
+
+    def Xform "RotZXY"
+    {
+        float3 xformOp:rotateZXY = (10, 20, 30)
+        uniform token[] xformOpOrder = ["xformOp:rotateZXY"]
+    }
+
+    def Xform "RotZYX"
+    {
+        float3 xformOp:rotateZYX = (10, 20, 30)
+        uniform token[] xformOpOrder = ["xformOp:rotateZYX"]
+    }
+
+
+    def Xform "Orient"
+    {
+        quatf xformOp:orient = (0.9238795, 0, 0.3826834, 0)
+        half3 xformOp:scale = (1.5, 1.5, 1.5)
+        uniform token[] xformOpOrder = ["xformOp:orient", "xformOp:scale"]
+    }
+
+    def Xform "Matrix"
+    {
+        matrix4d xformOp:transform = ( (0, 1, 0, 0), (-1, 0, 0, 0), (0, 0, 1, 0), (5, 6, 7, 1) )
+        uniform token[] xformOpOrder = ["xformOp:transform"]
+
+        def Xform "Pivot"
+        {
+            double3 xformOp:translate = (1, 0, 0)
+            float3 xformOp:translate:pivot = (0, 2, 0)
+            float xformOp:rotateZ = 90
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:translate:pivot", "xformOp:rotateZ", "!invert!xformOp:translate:pivot"]
+        }
+    }
+
+    def Xform "Animated"
+    {
+        double3 xformOp:translate.timeSamples = {
+            1: (0, 0, 0),
+            5: (10, 0, 0),
+            10: (10, 5, 0),
+        }
+        float3 xformOp:rotateXYZ.timeSamples = {
+            1: (0, 0, 0),
+            10: (0, 90, 0),
+        }
+        float3 xformOp:scale = (1, 1, 1)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateXYZ", "xformOp:scale"]
+
+        def Xform "Child"
+        {
+            double3 xformOp:translate = (0, 3, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+    }
+
+    def Scope "Group"
+    {
+        def Xform "InScope"
+        {
+            double3 xformOp:translate = (0, 0, -5)
+            uniform token[] xformOpOrder = ["xformOp:translate"]
+        }
+    }
+}

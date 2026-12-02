@@ -1,0 +1,30 @@
+# Only the source folders of tlender/ are kept; what the tests and the builds write next to them is not.
+/tlender/*
+!/tlender/src/
+!/tlender/shaders/
+!/tlender/tests/
+!/tlender/data/
+!/tlender/tools/
+!/tlender/external/
+!/tlender/android/
+!/tlender/mocap_engine/
+!/tlender/docs/
+!/tlender/github-readme/
+!/tlender/licenses/
+!/tlender/CMakeLists.txt
+!/tlender/CHANGELOG.md
+!/tlender/VERSION
+
+# Downloaded by tools/fetch_*.ps1 (their publishers' licenses), never in git
+/tlender/external/dlss/*
+!/tlender/external/dlss/README.txt
+/tlender/external/sam2/bin/
+/tlender/external/mocap/
+/tlender/external/arcore/
+/tlender/external/_download/
+
+# Packages and local files
+/dist/
+*.tmp
+*.blend1
+.vs/

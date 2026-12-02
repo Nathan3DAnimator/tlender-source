@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: inset (desenho próprio, tools/gen_maya_icons.py) -->
+  <polygon points="3,16 16,8 29,16 16,24" fill="#c4dbef" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="9,16 16,12 23,16 16,20" fill="#f5c842" stroke="#c99a1a" stroke-width="0.8" stroke-linejoin="round"/>
+  <line x1="3" y1="16" x2="9" y2="16" stroke="#c99a1a" stroke-width="0.9" stroke-linecap="round"/>
+  <line x1="16" y1="8" x2="16" y2="12" stroke="#c99a1a" stroke-width="0.9" stroke-linecap="round"/>
+  <line x1="29" y1="16" x2="23" y2="16" stroke="#c99a1a" stroke-width="0.9" stroke-linecap="round"/>
+  <line x1="16" y1="24" x2="16" y2="20" stroke="#c99a1a" stroke-width="0.9" stroke-linecap="round"/>
+</svg>

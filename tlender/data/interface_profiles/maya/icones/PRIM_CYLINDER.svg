@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: cilindro poligonal (desenho próprio, tools/gen_maya_icons.py) -->
+  <path d="M5 8 L5 24 C5 30 27 30 27 24 L27 8 Z" fill="#8db4d6" stroke="#1b2430" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+  <ellipse cx="16" cy="8" rx="11" ry="4.5" fill="#c4dbef" stroke="#1b2430" stroke-width="1"/>
+  <path d="M18 12.4 L18 28.8 C22 28.6 27 27 27 24 L27 8 C27 10.5 23 12.2 18 12.4 Z" fill="#5b84ab"/>
+  <path d="M5 8 L5 24 C5 30 27 30 27 24 L27 8" fill="none" stroke="#1b2430" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

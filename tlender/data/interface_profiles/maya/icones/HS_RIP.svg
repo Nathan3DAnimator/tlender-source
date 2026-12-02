@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: rasgar região (desenho próprio, tools/gen_maya_icons.py) -->
+  <polygon points="2,18 12,12 14,22 4,28" fill="#c4dbef" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="18,10 29,15 27,25 16,20" fill="#f5c842" stroke="#c99a1a" stroke-width="0.8" stroke-linejoin="round"/>
+  <line x1="15" y1="16" x2="18.64" y2="9.45" stroke="#f08a2c" stroke-width="1.4" stroke-linecap="round"/><polygon points="20,7 20.11,10.26 17.17,8.63" fill="#f08a2c"/>
+</svg>

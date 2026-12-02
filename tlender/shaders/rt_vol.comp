@@ -1,0 +1,646 @@
+#version 460
+// Real-time engine: volumetrics (rt_vol.c). Set 0 is the engine's (rt_common.glsl), set 1 this pass's own.
+//   M_BAKE: a volume object's medium (smoke, fire, VDB, a mesh with a Principled Volume) evaluated by the shared kernel
+//     (shader_eval_volume: the node program in the module with them, rt_vol_1, else the material's constant Principled
+//     Volume with the grids) into 3D textures over its box: extinction + phase g, scattering, emission;
+//   M_SHADOW: per volume a half resolution grid of the transmittance toward its 3 brightest lamps (through its own
+//     medium, then a shadow ray for the scene) and the mean over 6 axes (the World's light), so each ray marching sample
+//     reads its lighting in one fetch (a deep shadow map in the volume's own space);
+//   M_INJECT: the fog's froxels (Unreal's volumetric fog: a grid aligned with the view, exponential depth slices): the
+//     medium of kernel_fog.h at a jittered point of each froxel, the in-scattered light of the lamps (shadow rays,
+//     what each sends into the fog), the lamps' own light volumes, one ray of the ambient light (the World where it
+//     escapes, the radiance cache where it hits), the emission; blended with last frame's froxel along its reprojection;
+//   M_INTEGRATE: front to back along each column (Hillaire's energy conserving integration): scattering and transmittance
+//     from the camera to each slice;
+//   M_APPLY: per pixel the volume objects ray marched (jittered steps, the TSR accumulates them) and the fog composited at
+//     the surface's depth and at the volumes' mean depth.
+#extension GL_EXT_ray_query : require
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+#include "rt_common.glsl"
+
+layout(set = 0, binding = B_TLAS) uniform accelerationStructureEXT tlas;
+layout(std430, set = 0, binding = B_KFLOATS) readonly buffer KFloats { float g_kfloats[]; };
+layout(std430, set = 0, binding = B_VERTS) readonly buffer Verts { float g_verts[]; };
+layout(std430, set = 0, binding = B_ATTR) readonly buffer Attr { float g_attr[]; };
+layout(std430, set = 0, binding = B_TEX) readonly buffer Tex { uint g_tex[]; };
+layout(std430, set = 0, binding = B_RTMAT) readonly buffer RtMat { float g_rtmat[]; };
+layout(std430, set = 0, binding = B_RCACHE) buffer RCache { uint g_rc[]; };
+layout(std430, set = 0, binding = B_GEOFIRST) readonly buffer GeoFirst { uint g_geofirst[]; };
+layout(std430, set = 0, binding = B_VT) readonly buffer VtInfo { uint g_vt[]; };
+layout(std430, set = 0, binding = B_VT_PHYS) readonly buffer VtPhys { uint g_vtphys[]; };
+layout(set = 0, binding = B_GBZ, r32f) uniform readonly image2D g_gbz;
+layout(set = 0, binding = B_COLOR, rgba16f) uniform image2D g_color;
+
+#define RTV_MAX 8
+layout(std430, set = 1, binding = 0) readonly buffer VolParams { float g_vp[]; };
+layout(set = 1, binding = 1, rgba16f) uniform image3D g_frox[2];
+layout(set = 1, binding = 2) uniform sampler3D g_frox_tex[2];
+layout(set = 1, binding = 3, rgba16f) uniform image3D g_integ;
+layout(set = 1, binding = 4) uniform sampler3D g_integ_tex;
+layout(set = 1, binding = 5, rgba16f) uniform writeonly image3D g_vmed[RTV_MAX * 3];
+layout(set = 1, binding = 6) uniform sampler3D g_vmed_tex[RTV_MAX * 3];
+layout(set = 1, binding = 7, rgba16f) uniform writeonly image3D g_vsh[RTV_MAX];
+layout(set = 1, binding = 8) uniform sampler3D g_vsh_tex[RTV_MAX];
+
+#define KERNEL_FEATURE_LAMPS 1
+#define KERNEL_FEATURE_RENDERX 0
+#define KERNEL_FEATURE_SMOOTH 1
+#define KERNEL_FEATURE_SPHERES 1
+#define KERNEL_FEATURE_HAIR 0
+#define KERNEL_FEATURE_VOLUME 1
+#define KERNEL_GLSL
+#include "kernel/kernel_types.h"
+
+#define RENDER_TRI_ATTR 20
+#define RTMAT_SIZE 12
+
+// params (rt_vol.c's VP_* and RV_*)
+#define VP_NVOL 0
+#define VP_FLAGS 1
+#define VP_FROX 2
+#define VP_NEAR 5
+#define VP_FAR 6
+#define VP_STEPS 7
+#define VP_AMBIENT 8
+#define VP_LAMPS 11
+#define VP_LAMP_OFF 12
+#define VP_VOL_OFF 13
+#define VP_FRAMES 14
+#define VP_FROX_PX 15
+#define VP_FOG 16
+#define VP_ALLOC 38 // the froxel images' size (x, y): their sampling coordinates
+#define VPF_FOG 1
+#define VPF_LVOL 2
+#define VPF_VOLUMES 4
+#define VPF_SHADOWS 8
+#define VPF_GI 16
+#define RV_W2B 0
+#define RV_B2W 12
+#define RV_RES 24
+#define RV_OBJ 27
+#define RV_MAT 28
+#define RV_SHRES 29
+#define RV_LAMP 32
+#define RV_SIZE 36
+
+#define M_BAKE 0
+#define M_SHADOW 1
+#define M_INJECT 2
+#define M_INTEGRATE 3
+#define M_APPLY 4
+
+float kfetch(int kg, int i) { return g_kfloats[i]; }
+#define VT_BASE 0x40000000
+#define VT_HEADER 8
+uint vt_fetch(int j) { // a virtual image's texel: its page when resident, else its tail (rt_shade.comp's, no feedback)
+    int n = F.vt.x, lo = 0, hi = n - 1;
+    while (lo < hi) {
+        int mid = (lo + hi + 1) / 2;
+        if (int(g_vt[VT_HEADER + mid * 8]) <= j) lo = mid;
+        else hi = mid - 1;
+    }
+    int e = VT_HEADER + lo * 8;
+    uint w = g_vt[e + 1], h = g_vt[e + 2], tx = g_vt[e + 3], pt = g_vt[e + 4];
+    uint r = uint(j) - g_vt[e], x = r % w, y = r / w;
+    uint page = g_vt[pt + (y >> 7u) * tx + (x >> 7u)];
+    if (page != 0xFFFFFFFFu) return g_vtphys[page * 16384u + (y & 127u) * 128u + (x & 127u)];
+    uint tw = g_vt[e + 6], th = g_vt[e + 7];
+    return g_tex[g_vt[e + 5] + (y * th / h) * tw + x * tw / w];
+}
+uint ktex_fetch(int kg, int i) { return i < VT_BASE ? g_tex[i] : vt_fetch(i - VT_BASE); }
+
+KTriangle fetch_triangle(int kg, int prim) {
+    int p = prim * 9, a = prim * RENDER_TRI_ATTR;
+    KTriangle t;
+    t.p0 = vec3(g_verts[p], g_verts[p + 1], g_verts[p + 2]);
+    t.p1 = vec3(g_verts[p + 3], g_verts[p + 4], g_verts[p + 5]);
+    t.p2 = vec3(g_verts[p + 6], g_verts[p + 7], g_verts[p + 8]);
+    t.n0 = vec3(g_attr[a], g_attr[a + 1], g_attr[a + 2]);
+    t.n1 = vec3(g_attr[a + 3], g_attr[a + 4], g_attr[a + 5]);
+    t.n2 = vec3(g_attr[a + 6], g_attr[a + 7], g_attr[a + 8]);
+    t.uv0 = vec2(g_attr[a + 9], g_attr[a + 10]);
+    t.uv1 = vec2(g_attr[a + 11], g_attr[a + 12]);
+    t.uv2 = vec2(g_attr[a + 13], g_attr[a + 14]);
+    t.mat = floatBitsToInt(g_attr[a + 15]);
+    t.object = floatBitsToInt(g_attr[a + 16]);
+    t.light = floatBitsToInt(g_attr[a + 17]);
+    t.info = 0;
+    t.kind = KPRIM_MESH;
+    return t;
+}
+
+int num_tris() { return floatBitsToInt(g_kfloats[KD_OFFSET + KD_NUM_TRIS]); }
+
+#define SPHERE_CANDIDATE(rq, o, d, tmax) { int sp_ = (num_tris() + rayQueryGetIntersectionPrimitiveIndexEXT(rq, false)) * 9; vec3 sc_ = vec3(g_verts[sp_], g_verts[sp_ + 1], g_verts[sp_ + 2]); float tc_ = rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT ? rayQueryGetIntersectionTEXT(rq, true) : tmax; float th_ = ksphere_intersect(o, d, sc_, g_verts[sp_ + 3], 0.0, tc_); if (th_ > 0.0) rayQueryGenerateIntersectionEXT(rq, th_); }
+
+Hit query_hit(vec3 o, vec3 d, float tmax) {
+    rayQueryEXT rq;
+    rayQueryInitializeEXT(rq, tlas, gl_RayFlagsOpaqueEXT, 0xFFu, o, 0.0, d, tmax);
+    while (rayQueryProceedEXT(rq))
+        if (rayQueryGetIntersectionTypeEXT(rq, false) == gl_RayQueryCandidateIntersectionAABBEXT) SPHERE_CANDIDATE(rq, o, d, tmax)
+    Hit h;
+    uint ct = rayQueryGetIntersectionTypeEXT(rq, true);
+    h.hit = ct == gl_RayQueryCommittedIntersectionTriangleEXT || ct == gl_RayQueryCommittedIntersectionGeneratedEXT;
+    h.t = 0.0;
+    h.prim = 0;
+    h.u = h.v = 0.0;
+    if (ct == gl_RayQueryCommittedIntersectionGeneratedEXT) {
+        h.t = rayQueryGetIntersectionTEXT(rq, true);
+        h.prim = num_tris() + rayQueryGetIntersectionPrimitiveIndexEXT(rq, true);
+    } else if (h.hit) {
+        h.t = rayQueryGetIntersectionTEXT(rq, true);
+        uint g = uint(rayQueryGetIntersectionInstanceCustomIndexEXT(rq, true) + rayQueryGetIntersectionGeometryIndexEXT(rq, true));
+        h.prim = int(g_geofirst[g]) + rayQueryGetIntersectionPrimitiveIndexEXT(rq, true);
+        vec2 b = rayQueryGetIntersectionBarycentricsEXT(rq, true);
+        h.u = b.x;
+        h.v = b.y;
+    }
+    return h;
+}
+
+Hit scene_intersect(int kg, vec3 o, vec3 d, float tmax) { return query_hit(o, d, tmax); }
+bool scene_occluded(int kg, vec3 o, vec3 d, float tmax) {
+    rayQueryEXT rq;
+    rayQueryInitializeEXT(rq, tlas, gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT, 0xFF, o, 0.0, d, tmax);
+    while (rayQueryProceedEXT(rq))
+        if (rayQueryGetIntersectionTypeEXT(rq, false) == gl_RayQueryCandidateIntersectionAABBEXT) SPHERE_CANDIDATE(rq, o, d, tmax)
+    return rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT;
+}
+uint kcache_load(int kg, int i) { return 0u; }
+uint kcache_wload(int kg, int i) { return 0u; }
+uint kcache_cas(int kg, int i, uint expected, uint desired) { return 0u; }
+uint kcache_add(int kg, int i, uint v) { return 0u; }
+float ktime(int kg) { return 0.5; }
+void kset_time(int kg, float t) {}
+
+#include "kernel/kernel_volume.h"
+#include "kernel/kernel_light.h"
+#include "kernel/kernel_fog.h"
+#include "rt_cache.glsl"
+
+int prim_material(int prim) { return floatBitsToInt(g_attr[prim * RENDER_TRI_ATTR + 15]); }
+vec3 rtmat_albedo(int m) { int b = m * RTMAT_SIZE; return vec3(g_rtmat[b], g_rtmat[b + 1], g_rtmat[b + 2]); }
+vec3 rtmat_transparent(int m) { int b = m * RTMAT_SIZE + 6; return vec3(g_rtmat[b], g_rtmat[b + 1], g_rtmat[b + 2]); }
+
+// Shadow rays of the volumetrics: volume-only surfaces (the volume objects' boxes) and transparent ones pass, as in
+// rt_shade.comp's rt_shadow.
+// smask: the light's shadow linking mask (vol_shadow_mask), as rt_shade.comp's rt_shadow_surfaces.
+int vol_shadow_mask(int li) {
+    int b = kd_int(0, KD_LIGHT_OFFSET) + li * KL_SIZE;
+    if ((floatBitsToInt(g_kfloats[b + KL_FLAGS]) & KLF_NO_SHADOW) != 0) return -2;
+    return (kd_int(0, KD_FLAGS) & KD_FLAG_SHADOW_LINKING) != 0 ? floatBitsToInt(g_kfloats[b + KL_SHADOW_LINK]) : -1;
+}
+// Light linking: the medium is in light set 0 (the path tracers' "scattered" case)
+bool vol_light_lights(int li) {
+    return (kd_int(0, KD_FLAGS) & KD_FLAG_LINKING) == 0 || light_set_has(light_link_mask(0, li), 0);
+}
+float vol_visibility(vec3 o, vec3 d, float dist, int smask) {
+    if (smask == -2) return 1.0;
+    bool transparent = (kd_int(0, KD_FLAGS) & KD_FLAG_TRANSPARENT_SHADOWS) != 0, linked = smask != -1;
+    if (!transparent && !linked) return scene_occluded(0, o, d, dist) ? 0.0 : 1.0;
+    float T = 1.0;
+    int passed = 0;
+    for (int i = 0; i < 24; i++) {
+        Hit h = query_hit(o, d, dist);
+        if (!h.hit) return T;
+        if (!linked || light_set_has(smask, object_shadow_set(0, floatBitsToInt(g_attr[h.prim * RENDER_TRI_ATTR + 16])))) {
+            if (!transparent) return 0.0;
+            int m = prim_material(h.prim);
+            if ((material_flags(0, m) & KMAT_FLAG_SHADOW_PASS) == 0) return 0.0;
+            T *= v3_avg(rtmat_transparent(m));
+            if (T <= 1e-4 || ++passed >= 8) return 0.0;
+        }
+        vec3 P = o + d * h.t;
+        o = P + d * (1e-4 * max(1.0, max(abs(P.x), max(abs(P.y), abs(P.z)))));
+        dist -= h.t;
+    }
+    return 0.0;
+}
+
+int vp_int(int i) { return floatBitsToInt(g_vp[i]); }
+vec3 vp3(int i) { return vec3(g_vp[i], g_vp[i + 1], g_vp[i + 2]); }
+
+KFog fog_get() {
+    KFog f = fog_empty();
+    int b = VP_FOG;
+    f.density = g_vp[b + KFOG_DENSITY];
+    f.height = g_vp[b + KFOG_HEIGHT];
+    f.falloff = g_vp[b + KFOG_FALLOFF];
+    f.albedo = vp3(b + KFOG_ALBEDO);
+    f.g = g_vp[b + KFOG_ANISO];
+    f.emission = vp3(b + KFOG_EMISSION);
+    f.start = g_vp[b + KFOG_START];
+    f.dist = g_vp[b + KFOG_DISTANCE];
+    f.noise = g_vp[b + KFOG_NOISE];
+    f.noise_scale = g_vp[b + KFOG_NOISE_SCALE];
+    f.wind = vp3(b + KFOG_WIND);
+    f.time = g_vp[b + KFOG_TIME];
+    f.center = vp3(b + KFOG_CENTER);
+    return f;
+}
+
+KLightVol lamp_vol(int slot) {
+    KLightVol v = lvol_default();
+    if (slot < 0 || slot >= vp_int(VP_LAMPS)) return v;
+    int b = vp_int(VP_LAMP_OFF) + slot * KLV_SIZE;
+    v.scatter = g_vp[b + KLV_SCATTER];
+    v.density = g_vp[b + KLV_DENSITY];
+    v.range = g_vp[b + KLV_RANGE];
+    v.g = g_vp[b + KLV_ANISO];
+    v.noise = g_vp[b + KLV_NOISE];
+    v.noise_scale = g_vp[b + KLV_NOISE_SCALE];
+    v.shadows = floatBitsToInt(g_vp[b + KLV_SHADOWS]) != 0;
+    v.soft = g_vp[b + KLV_SOFT];
+    return v;
+}
+
+// The fog inside its region (the shell around the camera)
+float fog_sigma_region(KFog f, vec3 P) {
+    float r = length(P - f.center);
+    return r < f.start || r > f.dist ? 0.0 : fog_sigma(f, P);
+}
+
+bool lamp_dark(int li) {
+    int b = kd_int(0, KD_LIGHT_OFFSET) + li * KL_SIZE + KL_STRENGTH;
+    return g_kfloats[b] == 0.0 && g_kfloats[b + 1] == 0.0 && g_kfloats[b + 2] == 0.0;
+}
+
+// The World's radiance in direction d (its constant, or the importance map of a World of nodes)
+vec3 world_radiance(vec3 d) { return kd_int(0, KD_WORLD_MAP) >= 0 ? world_map_radiance(0, d) : kd_vec3(0, KD_WORLD); }
+
+// Volume records
+int vol_base(int i) { return vp_int(VP_VOL_OFF) + i * RV_SIZE; }
+vec3 xf_point(int b, vec3 p) {
+    return vec3(dot(vp3(b), p) + g_vp[b + 3], dot(vp3(b + 4), p) + g_vp[b + 7], dot(vp3(b + 8), p) + g_vp[b + 11]);
+}
+vec3 xf_dir(int b, vec3 d) { return vec3(dot(vp3(b), d), dot(vp3(b + 4), d), dot(vp3(b + 8), d)); }
+// [t0, t1] of a ray inside the unit box (box space; t in the ray's own units)
+vec2 box_hit(vec3 o, vec3 d) {
+    vec3 inv = 1.0 / mix(d, vec3(1e-12), lessThan(abs(d), vec3(1e-12)));
+    vec3 a = (vec3(0.0) - o) * inv, b = (vec3(1.0) - o) * inv;
+    vec3 lo = min(a, b), hi = max(a, b);
+    return vec2(max(max(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
+}
+
+// Hash-based random number of a pixel / froxel and frame
+float rnd(uvec3 p, uint k) {
+    uint h = rtc_hash(p.x * 0x8da6b343u ^ rtc_hash(p.y * 0xd8163841u ^ rtc_hash(p.z * 0xcb1ab31fu ^ (uint(F.frame.x) * 0x9e3779b9u + k))));
+    return float(h >> 8u) * (1.0 / 16777216.0);
+}
+
+// Transmittance through volume i from box point u along box direction du (world length per unit t: 1) over [0, tmax]
+float vol_march_T(int i, vec3 u, vec3 du, float tmax, int steps) {
+    float dt = tmax / float(steps), tau = 0.0;
+    for (int s = 0; s < steps; s++) {
+        vec3 q = u + du * ((float(s) + 0.5) * dt);
+        tau += v3_avg(textureLod(g_vmed_tex[i * 3], q, 0.0).rgb) * dt;
+    }
+    return exp(-tau);
+}
+
+// Froxel slices: view depth of slice coordinate s (0..Z), and back
+float slice_depth(float s) {
+    float n = g_vp[VP_NEAR], f = g_vp[VP_FAR];
+    return n * pow(f / n, s / float(vp_int(VP_FROX + 2)));
+}
+float depth_slice(float z) {
+    float n = g_vp[VP_NEAR], f = g_vp[VP_FAR];
+    return log(max(z, 1e-6) / n) / log(f / n) * float(vp_int(VP_FROX + 2));
+}
+
+// The integrated fog (scattering, transmittance) from the camera to view depth z along the pixel's ray (uv of the image),
+// the analytic fog beyond the froxels' far end.
+vec4 fog_at(vec2 uv, float z, vec3 o, vec3 dn, float zscale) {
+    float s = depth_slice(z);
+    float Z = float(vp_int(VP_FROX + 2));
+    vec4 r;
+    if (s <= 1.0) {
+        vec4 t0 = textureLod(g_integ_tex, vec3(uv, 0.5 / Z), 0.0);
+        r = mix(vec4(0.0, 0.0, 0.0, 1.0), t0, clamp(s, 0.0, 1.0));
+    } else {
+        r = textureLod(g_integ_tex, vec3(uv, (min(s, Z) - 0.5) / Z), 0.0);
+    }
+    if (s > Z && (vp_int(VP_FLAGS) & VPF_FOG) != 0) { // beyond the grid: the fog's analytic optical depth, lit by the
+        KFog f = fog_get();                          // World and the suns without shadows
+        float t0 = g_vp[VP_FAR] * zscale, t1 = min(z * zscale, 1e7);
+        float tau = 0.0;
+        for (int k = 0; k < 2; k++) {
+            vec2 iv = fog_interval(f, o, dn, t1, k);
+            iv.x = max(iv.x, t0);
+            if (iv.x < iv.y) tau += fog_tau_segment(f, o, dn, iv.x, iv.y);
+        }
+        if (tau > 0.0) {
+            vec3 Pm = o + dn * (0.5 * (t0 + min(t1, max(t0 * 4.0, t0 + 100.0))));
+            vec3 Lin = vp3(VP_AMBIENT);
+            for (int li = 0; li < F.lights2.x; li++) {
+                KLight l = light_fetch(0, li);
+                if (l.type != KLIGHT_SUN || lamp_dark(li)) continue;
+                LightSample ls = light_sample(0, l, Pm, vec2(0.5));
+                Lin += ls.L / (ls.pdf > 0.0 ? ls.pdf : 1.0) * phase_hg(dot(dn, ls.wi), f.g) * lamp_vol(li).scatter *
+                       exp(-fog_tau(f, Pm, ls.wi, 1e7));
+            }
+            float Te = exp(-tau);
+            r.rgb += r.a * (1.0 - Te) * (f.albedo * Lin + f.emission);
+            r.a *= Te;
+        }
+    }
+    return r;
+}
+
+void main() {
+    int mode = PC.a.x;
+    if (mode == M_BAKE) {
+        int vi = PC.a.y, b = vol_base(vi);
+        ivec3 res = ivec3(vp_int(b + RV_RES), vp_int(b + RV_RES + 1), vp_int(b + RV_RES + 2));
+        ivec3 q = ivec3(gl_GlobalInvocationID);
+        if (any(greaterThanEqual(q, res))) return;
+        vec3 u = (vec3(q) + 0.5) / vec3(res);
+        ShadingData sd;
+        // S35: the gas where it was at the final render's sub-frame (KD_MB_VEL_BASE; the kernel's volume motion blur)
+        sd.P = vol_motion_point(0, vp_int(b + RV_OBJ), xf_point(b + RV_B2W, u));
+        sd.Ng = vec3(0.0, 0.0, 1.0);
+        sd.N = sd.Ng;
+        sd.wo = sd.Ng;
+        sd.dPdu = vec3(1.0, 0.0, 0.0);
+        sd.uv = vec2(0.0);
+        sd.Po = sd.P;
+        sd.backfacing = false;
+        sd.prim = -1;
+        sd.light = -1;
+        sd.ray_t = 0.0;
+        sd.dudP = vec3(0.0);
+        sd.dvdP = vec3(0.0);
+        sd.footprint = 0.0;
+        sd.path_flag = PATH_VOLUME;
+        sd.ray_depth = sd.diffuse_depth = sd.glossy_depth = sd.transmission_depth = sd.transparent_depth = 0;
+        sd.mat = vp_int(b + RV_MAT);
+        sd.object = vp_int(b + RV_OBJ);
+        sd.generated = object_generated(0, sd.object, sd.P);
+        sd.info = 0;
+        sd.kind = KPRIM_MESH;
+        VolumeCoeffs c = volume_finalize(shader_eval_volume(0, sd));
+        c.sigma_t = max(c.sigma_t, c.sigma_s);
+        imageStore(g_vmed[vi * 3], q, vec4(min(c.sigma_t, vec3(60000.0)), c.g));
+        imageStore(g_vmed[vi * 3 + 1], q, vec4(min(c.sigma_s, vec3(60000.0)), 0.0));
+        imageStore(g_vmed[vi * 3 + 2], q, vec4(min(c.emission, vec3(60000.0)), 0.0));
+        return;
+    }
+    if (mode == M_SHADOW) {
+        int vi = PC.a.y, b = vol_base(vi);
+        ivec3 res = ivec3(vp_int(b + RV_SHRES), vp_int(b + RV_SHRES + 1), vp_int(b + RV_SHRES + 2));
+        ivec3 q = ivec3(gl_GlobalInvocationID);
+        if (any(greaterThanEqual(q, res))) return;
+        vec3 u = (vec3(q) + 0.5) / vec3(res);
+        vec3 P = xf_point(b + RV_B2W, u);
+        bool shadows = (vp_int(VP_FLAGS) & VPF_SHADOWS) != 0;
+        vec4 o = vec4(1.0);
+        for (int c = 0; c < 3; c++) {
+            int slot = vp_int(b + RV_LAMP + c);
+            if (slot < 0) continue;
+            KLight l = light_fetch(0, slot);
+            vec3 wi;
+            float dist;
+            if (l.type == KLIGHT_SUN) {
+                wi = -l.dir;
+                dist = 1e7;
+            } else {
+                vec3 to = l.P - P;
+                dist = length(to);
+                wi = to / max(dist, 1e-9);
+            }
+            vec3 du = xf_dir(b + RV_W2B, wi);
+            vec2 bh = box_hit(u, du);
+            float T = vol_march_T(vi, u, du, clamp(min(bh.y, dist), 0.0, 1e7), 24);
+            if (shadows && T > 1e-3) T *= vol_visibility(P, wi, dist * 0.9999, vol_shadow_mask(slot));
+            o[c] = T;
+        }
+        float sky = 0.0; // the World's light: the mean over the 6 axes, through the medium only
+        for (int k = 0; k < 6; k++) {
+            vec3 dw = vec3(k == 0 ? 1.0 : k == 1 ? -1.0 : 0.0, k == 2 ? 1.0 : k == 3 ? -1.0 : 0.0, k == 4 ? 1.0 : k == 5 ? -1.0 : 0.0);
+            vec3 du = xf_dir(b + RV_W2B, dw);
+            vec2 bh = box_hit(u, du);
+            sky += vol_march_T(vi, u, du, clamp(bh.y, 0.0, 1e7), 12);
+        }
+        o.w = sky / 6.0;
+        imageStore(g_vsh[vi], q, o);
+        return;
+    }
+    if (mode == M_INJECT) {
+        ivec3 dims = ivec3(vp_int(VP_FROX), vp_int(VP_FROX + 1), vp_int(VP_FROX + 2));
+        ivec3 q = ivec3(gl_GlobalInvocationID);
+        if (any(greaterThanEqual(q, dims))) return;
+        int cur = PC.a.y, prev = 1 - cur;
+        float fpx = g_vp[VP_FROX_PX];
+        // a jittered point of the froxel (the history averages the froxel)
+        vec3 j = vec3(rnd(uvec3(q), 1u), rnd(uvec3(q), 2u), rnd(uvec3(q), 3u));
+        vec2 pix = min((vec2(q.xy) + j.xy) * fpx, vec2(F.res.xy));
+        vec3 o, d;
+        rt_camera_ray(pix, o, d);
+        float z = slice_depth(float(q.z) + j.z);
+        vec3 P = o + d * z;
+        vec3 dn = normalize(d);
+        int flags = vp_int(VP_FLAGS);
+        KFog f = fog_get();
+        float sig = (flags & VPF_FOG) != 0 ? fog_sigma_region(f, P) : 0.0;
+        vec3 L = vec3(0.0);
+        bool shadows = (flags & VPF_SHADOWS) != 0;
+        int nl = F.lights2.x, nactive = max(F.lights.x, 1);
+        bool stochastic = nactive > 16;
+        int count = stochastic ? 4 : nl;
+        for (int k = 0; k < count; k++) {
+            int li = k;
+            float w = 1.0;
+            if (stochastic) {
+                li = light_select(0, rnd(uvec3(q), 10u + uint(k)));
+                float sel = light_select_pdf(0, li);
+                if (!(sel > 0.0) || li >= nl) continue;
+                w = 1.0 / (sel * float(count));
+            }
+            if (lamp_dark(li) || !vol_light_lights(li)) continue;
+            KLight l = light_fetch(0, li);
+            if (l.type == KLIGHT_TRIANGLE || l.type == KLIGHT_BACKGROUND) continue;
+            KLightVol lv = lamp_vol(li);
+            float s_fog = sig * lv.scatter;
+            float s_lv = (flags & VPF_LVOL) != 0 && lvol_inside(l, lv, P) ? lvol_sigma(l, lv, P, f.time) : 0.0;
+            if (s_fog <= 0.0 && s_lv <= 0.0) continue;
+            LightSample ls = light_sample(0, l, P, vec2(rnd(uvec3(q), 20u + uint(k)), rnd(uvec3(q), 40u + uint(k))));
+            if (!ls.valid) continue;
+            vec3 Le = ls.L / (ls.pdf > 0.0 ? ls.pdf : 1.0) * w;
+            float dist = min(ls.dist, 1e7);
+            float vis = shadows ? vol_visibility(P, ls.wi, dist * 0.9999, vol_shadow_mask(li)) : 1.0;
+            float vis_lv = lv.shadows ? vis : 1.0;
+            if (!shadows && lv.shadows && s_lv > 0.0) vis_lv = vol_visibility(P, ls.wi, dist * 0.9999, vol_shadow_mask(li));
+            float Tl = (flags & VPF_FOG) != 0 ? exp(-fog_tau(f, P, ls.wi, dist)) : 1.0;
+            L += Le * Tl * (s_fog * vis * f.albedo * phase_hg(dot(dn, ls.wi), f.g) + vec3(s_lv * vis_lv * phase_hg(dot(dn, ls.wi), lv.g)));
+        }
+        if (sig > 0.0) {
+            // one ray of the ambient light: the World where it escapes, the radiance cache where it hits a surface
+            float u1 = rnd(uvec3(q), 60u), u2 = rnd(uvec3(q), 61u);
+            float cz = 1.0 - 2.0 * u1, sz = sqrt(max(1.0 - cz * cz, 0.0)), ph = 6.2831853 * u2;
+            vec3 w = vec3(sz * cos(ph), sz * sin(ph), cz);
+            vec3 Lw = vec3(0.0);
+            float tw = 1e7;
+            if ((flags & VPF_GI) != 0) {
+                Hit h = query_hit(P, w, 1e7);
+                if (!h.hit) {
+                    Lw = world_radiance(w);
+                } else {
+                    tw = h.t;
+                    KTriangle t = fetch_triangle(0, h.prim);
+                    vec3 Ph = P + w * h.t, Ng = normalize(cross(t.p1 - t.p0, t.p2 - t.p0));
+                    if (dot(Ng, w) > 0.0) Ng = -Ng;
+                    vec3 ind;
+                    vec4 cd = rtc_lookup(Ph, Ng, rtc_cell_size(Ph), ind);
+                    if (cd.w >= 0.0) Lw = rtmat_albedo(t.mat) * (cd.xyz + ind) * K_1_PI;
+                }
+            } else {
+                Lw = vp3(VP_AMBIENT);
+            }
+            if ((flags & VPF_FOG) != 0) Lw *= exp(-fog_tau(f, P, w, tw));
+            L += sig * f.albedo * Lw * (4.0 * K_PI * phase_hg(dot(dn, w), f.g));
+            L += sig * f.emission;
+        }
+        vec4 val = vec4(L, sig);
+        // last frame's froxel along the reprojection of this point
+        bool reset = (F.frame.y & RTF_RESET) != 0 || PC.a.z != 0; // no history yet
+        float frames = g_vp[VP_FRAMES];
+        if (!reset) {
+            vec4 c = F.prev_vp_nj * vec4(P, 1.0);
+            if (c.w > 1e-6) {
+                vec2 uv = (c.xy / c.w) * 0.5 + 0.5;
+                float zp = dot(P - F.prev_pos.xyz, F.prev_fwd.xyz);
+                float sp = depth_slice(zp) / float(dims.z);
+                vec2 cover = vec2(g_vp[VP_ALLOC], g_vp[VP_ALLOC + 1]) * fpx / vec2(F.res.xy); // the images cover more than the image
+                vec3 uvw = vec3(uv / cover, sp);
+                if (all(greaterThanEqual(uvw, vec3(0.0))) && all(lessThanEqual(uvw, vec3(1.0)))) {
+                    vec4 hist = textureLod(g_frox_tex[prev], uvw, 0.0);
+                    float a = frames > 0.0 ? 1.0 / min(frames + 1.0, 256.0) : ((F.frame.y & RTF_STATIC) != 0 ? 0.04 : 0.12);
+                    val = mix(hist, val, a);
+                }
+            }
+        }
+        imageStore(g_frox[cur], q, val);
+        return;
+    }
+    if (mode == M_INTEGRATE) {
+        ivec3 dims = ivec3(vp_int(VP_FROX), vp_int(VP_FROX + 1), vp_int(VP_FROX + 2));
+        ivec2 q = ivec2(gl_GlobalInvocationID.xy);
+        if (any(greaterThanEqual(q, dims.xy))) return;
+        int cur = PC.a.y;
+        float fpx = g_vp[VP_FROX_PX];
+        vec3 o, d;
+        rt_camera_ray(min((vec2(q) + 0.5) * fpx, vec2(F.res.xy)), o, d);
+        float zs = length(d); // meters along the ray per unit of view depth
+        vec3 acc = vec3(0.0);
+        float T = 1.0, z0 = 0.0;
+        for (int k = 0; k < dims.z; k++) {
+            float z1 = slice_depth(float(k + 1));
+            float ds = (z1 - z0) * zs;
+            vec4 s = imageLoad(g_frox[cur], ivec3(q, k));
+            float Ts = exp(-s.a * ds);
+            vec3 Si = s.a > 1e-7 ? s.rgb * (1.0 - Ts) / s.a : s.rgb * ds;
+            acc += T * Si;
+            T *= Ts;
+            imageStore(g_integ, ivec3(q, k), vec4(acc, T));
+            z0 = z1;
+        }
+        return;
+    }
+    // M_APPLY
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    if (px.x >= F.res.x || px.y >= F.res.y) return;
+    vec3 o, d;
+    rt_camera_ray(vec2(px) + 0.5 - F.jitter.xy, o, d);
+    float zscale = length(d);
+    vec3 dn = d / zscale;
+    float z = imageLoad(g_gbz, px).x;
+    bool sky = z > 1e29;
+    float tsurf = sky ? 1e7 : z * zscale;
+    vec4 col = imageLoad(g_color, px);
+    int flags = vp_int(VP_FLAGS);
+    vec3 Sv = vec3(0.0), Tv = vec3(1.0);
+    float zsum = 0.0, wsum = 0.0;
+    int nvol = (flags & VPF_VOLUMES) != 0 ? vp_int(VP_NVOL) : 0;
+    if (nvol > 0) {
+        // the volumes the ray enters, nearest first
+        vec2 seg[RTV_MAX];
+        int order[RTV_MAX];
+        int n = 0;
+        for (int i = 0; i < RTV_MAX; i++) {
+            if (i >= nvol) break;
+            int b = vol_base(i);
+            vec3 ou = xf_point(b + RV_W2B, o), du = xf_dir(b + RV_W2B, dn);
+            vec2 bh = box_hit(ou, du);
+            bh.x = max(bh.x, 0.0);
+            bh.y = min(bh.y, tsurf);
+            if (bh.x >= bh.y) continue;
+            int at = n;
+            while (at > 0 && seg[at - 1].x > bh.x) {
+                seg[at] = seg[at - 1];
+                order[at] = order[at - 1];
+                at--;
+            }
+            seg[at] = bh;
+            order[at] = i;
+            n++;
+        }
+        int steps = max(vp_int(VP_STEPS), 4);
+        float jit = rnd(uvec3(px, 7u), 5u);
+        for (int k = 0; k < RTV_MAX; k++) {
+            if (k >= n) break;
+            int i = order[k], b = vol_base(i);
+            vec3 ou = xf_point(b + RV_W2B, o), du = xf_dir(b + RV_W2B, dn);
+            float dt = (seg[k].y - seg[k].x) / float(steps);
+            for (int s = 0; s < steps; s++) {
+                float t = seg[k].x + (float(s) + jit) * dt;
+                vec3 u = ou + du * t;
+                vec4 A = textureLod(g_vmed_tex[i * 3], u, 0.0);
+                vec3 sigma_t = A.rgb;
+                vec3 E = textureLod(g_vmed_tex[i * 3 + 2], u, 0.0).rgb;
+                if (max(sigma_t.x, max(sigma_t.y, sigma_t.z)) < 1e-6 && max(E.x, max(E.y, E.z)) <= 0.0) continue;
+                vec3 sigma_s = textureLod(g_vmed_tex[i * 3 + 1], u, 0.0).rgb;
+                vec4 sh = textureLod(g_vsh_tex[i], u, 0.0);
+                vec3 P = o + dn * t;
+                vec3 Lin = vp3(VP_AMBIENT) * sh.w;
+                for (int c = 0; c < 3; c++) {
+                    int slot = vp_int(b + RV_LAMP + c);
+                    if (slot < 0 || sh[c] <= 0.0) continue;
+                    LightSample ls = light_sample(0, light_fetch(0, slot), P, vec2(0.5));
+                    if (!ls.valid) continue;
+                    Lin += ls.L / (ls.pdf > 0.0 ? ls.pdf : 1.0) * phase_hg(dot(dn, ls.wi), A.a) * sh[c];
+                }
+                vec3 S = sigma_s * Lin + E;
+                vec3 Ts = exp(-sigma_t * dt);
+                vec3 Si = vec3(sigma_t.x > 1e-7 ? S.x * (1.0 - Ts.x) / sigma_t.x : S.x * dt,
+                               sigma_t.y > 1e-7 ? S.y * (1.0 - Ts.y) / sigma_t.y : S.y * dt,
+                               sigma_t.z > 1e-7 ? S.z * (1.0 - Ts.z) / sigma_t.z : S.z * dt);
+                vec3 add = Tv * Si;
+                Sv += add;
+                float wl = rt_luma(add) + 1e-4 * rt_luma(Tv * (1.0 - Ts));
+                zsum += t * wl;
+                wsum += wl;
+                Tv *= Ts;
+                if (max(Tv.x, max(Tv.y, Tv.z)) < 1e-3) break;
+            }
+        }
+    }
+    vec3 c3 = col.rgb;
+    if ((flags & (VPF_FOG | VPF_LVOL)) != 0) {
+        float fpx = g_vp[VP_FROX_PX];
+        vec2 cover = vec2(g_vp[VP_ALLOC], g_vp[VP_ALLOC + 1]) * fpx;
+        vec2 uv = (vec2(px) + 0.5) / cover;
+        vec4 fs = fog_at(uv, sky ? 1e7 / zscale : z, o, dn, zscale);
+        if (wsum > 0.0) { // the volumes at their mean depth inside the fog: L = Sf(zv) + Tf(zv) Sv + Tv (Sf(zs) - Sf(zv) + Tf(zs) C)
+            vec4 fv = fog_at(uv, zsum / wsum / zscale, o, dn, zscale);
+            c3 = fv.rgb + fv.a * Sv + Tv * (fs.rgb - fv.rgb + fs.a * c3);
+        } else {
+            c3 = fs.rgb + fs.a * (Tv * c3 + Sv);
+        }
+    } else {
+        c3 = Tv * c3 + Sv;
+    }
+    imageStore(g_color, px, vec4(c3, col.a));
+}

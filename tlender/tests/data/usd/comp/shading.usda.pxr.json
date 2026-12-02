@@ -1,0 +1,781 @@
+{
+"blender": "5.1.2",
+"file": "shading.usda",
+"stage": {
+"upAxis": "Z",
+"metersPerUnit": 1.0,
+"startTimeCode": 0.0,
+"endTimeCode": 0.0,
+"timeCodesPerSecond": 24.0,
+"framesPerSecond": 24.0,
+"defaultPrim": "Root"
+},
+"prims": [
+{
+"path": "/Root",
+"type": "Xform",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"MaterialBindingAPI"
+],
+"attrs": {},
+"rels": {
+"material:binding": [
+"/Root/Looks/Textured"
+]
+},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false,
+"material": "/Root/Looks/Textured"
+},
+{
+"path": "/Root/Inherits",
+"type": "Mesh",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"faceVertexCounts": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+4
+]
+},
+"faceVertexIndices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+0,
+1,
+2,
+3
+]
+},
+"points": {
+"type": "point3f[]",
+"variability": "VariabilityVarying",
+"value": [
+[
+0.0,
+0.0,
+0.0
+],
+[
+1.0,
+0.0,
+0.0
+],
+[
+1.0,
+1.0,
+0.0
+],
+[
+0.0,
+1.0,
+0.0
+]
+]
+},
+"primvars:st": {
+"type": "texCoord2f[]",
+"variability": "VariabilityVarying",
+"interpolation": "faceVarying",
+"value": [
+[
+0.0,
+0.0
+],
+[
+1.0,
+0.0
+],
+[
+1.0,
+1.0
+],
+[
+0.0,
+1.0
+]
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false,
+"material": "/Root/Looks/Textured"
+},
+{
+"path": "/Root/Full",
+"type": "Mesh",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"MaterialBindingAPI"
+],
+"attrs": {
+"faceVertexCounts": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+4
+]
+},
+"faceVertexIndices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+0,
+1,
+2,
+3
+]
+},
+"points": {
+"type": "point3f[]",
+"variability": "VariabilityVarying",
+"value": [
+[
+0.0,
+0.0,
+0.0
+],
+[
+1.0,
+0.0,
+0.0
+],
+[
+1.0,
+1.0,
+0.0
+],
+[
+0.0,
+1.0,
+0.0
+]
+]
+},
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+2.0,
+0.0,
+0.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate"
+]
+}
+},
+"rels": {
+"material:binding": [
+"/Root/Looks/Plain"
+],
+"material:binding:full": [
+"/Root/Looks/Interface"
+]
+},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+2.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+2.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false,
+"material": "/Root/Looks/Plain"
+},
+{
+"path": "/Root/Looks",
+"type": "Scope",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {},
+"rels": {},
+"material": "/Root/Looks/Textured"
+},
+{
+"path": "/Root/Looks/Textured",
+"type": "Material",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"outputs:surface": {
+"type": "token",
+"variability": "VariabilityVarying",
+"connect": [
+"/Root/Looks/Textured/PBR.outputs:surface"
+],
+"value": null
+}
+},
+"rels": {}
+},
+{
+"path": "/Root/Looks/Textured/PBR",
+"type": "Shader",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"NodeDefAPI"
+],
+"attrs": {
+"info:id": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "UsdPreviewSurface"
+},
+"inputs:clearcoat": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 0.3
+},
+"inputs:clearcoatRoughness": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 0.2
+},
+"inputs:diffuseColor": {
+"type": "color3f",
+"variability": "VariabilityVarying",
+"connect": [
+"/Root/Looks/Textured/Tex.outputs:rgb"
+],
+"value": null
+},
+"inputs:emissiveColor": {
+"type": "color3f",
+"variability": "VariabilityVarying",
+"connect": [
+"/Root/Looks/Textured/Tex.outputs:rgb"
+],
+"value": null
+},
+"inputs:ior": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 1.33
+},
+"inputs:metallic": {
+"type": "float",
+"variability": "VariabilityVarying",
+"connect": [
+"/Root/Looks/Textured/Data.outputs:b"
+],
+"value": null
+},
+"inputs:normal": {
+"type": "normal3f",
+"variability": "VariabilityVarying",
+"connect": [
+"/Root/Looks/Textured/Normal.outputs:rgb"
+],
+"value": null
+},
+"inputs:opacity": {
+"type": "float",
+"variability": "VariabilityVarying",
+"connect": [
+"/Root/Looks/Textured/Tex.outputs:a"
+],
+"value": null
+},
+"inputs:opacityThreshold": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 0.5
+},
+"inputs:roughness": {
+"type": "float",
+"variability": "VariabilityVarying",
+"connect": [
+"/Root/Looks/Textured/Data.outputs:g"
+],
+"value": null
+}
+},
+"rels": {}
+},
+{
+"path": "/Root/Looks/Textured/Reader",
+"type": "Shader",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"NodeDefAPI"
+],
+"attrs": {
+"info:id": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "UsdPrimvarReader_float2"
+},
+"inputs:varname": {
+"type": "token",
+"variability": "VariabilityVarying",
+"value": "st"
+}
+},
+"rels": {}
+},
+{
+"path": "/Root/Looks/Textured/Transform",
+"type": "Shader",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"NodeDefAPI"
+],
+"attrs": {
+"info:id": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "UsdTransform2d"
+},
+"inputs:in": {
+"type": "float2",
+"variability": "VariabilityVarying",
+"connect": [
+"/Root/Looks/Textured/Reader.outputs:result"
+],
+"value": null
+},
+"inputs:rotation": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 45.0
+},
+"inputs:scale": {
+"type": "float2",
+"variability": "VariabilityVarying",
+"value": [
+2.0,
+3.0
+]
+},
+"inputs:translation": {
+"type": "float2",
+"variability": "VariabilityVarying",
+"value": [
+0.25,
+0.5
+]
+}
+},
+"rels": {}
+},
+{
+"path": "/Root/Looks/Textured/Tex",
+"type": "Shader",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"NodeDefAPI"
+],
+"attrs": {
+"info:id": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "UsdUVTexture"
+},
+"inputs:file": {
+"type": "asset",
+"variability": "VariabilityVarying",
+"value": {
+"asset": "checker.png"
+}
+},
+"inputs:sourceColorSpace": {
+"type": "token",
+"variability": "VariabilityVarying",
+"value": "sRGB"
+},
+"inputs:st": {
+"type": "float2",
+"variability": "VariabilityVarying",
+"connect": [
+"/Root/Looks/Textured/Transform.outputs:result"
+],
+"value": null
+},
+"inputs:wrapS": {
+"type": "token",
+"variability": "VariabilityVarying",
+"value": "mirror"
+},
+"inputs:wrapT": {
+"type": "token",
+"variability": "VariabilityVarying",
+"value": "mirror"
+}
+},
+"rels": {}
+},
+{
+"path": "/Root/Looks/Textured/Data",
+"type": "Shader",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"NodeDefAPI"
+],
+"attrs": {
+"info:id": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "UsdUVTexture"
+},
+"inputs:file": {
+"type": "asset",
+"variability": "VariabilityVarying",
+"value": {
+"asset": "./checker.png"
+}
+},
+"inputs:sourceColorSpace": {
+"type": "token",
+"variability": "VariabilityVarying",
+"value": "raw"
+},
+"inputs:st": {
+"type": "float2",
+"variability": "VariabilityVarying",
+"connect": [
+"/Root/Looks/Textured/Reader.outputs:result"
+],
+"value": null
+},
+"inputs:wrapS": {
+"type": "token",
+"variability": "VariabilityVarying",
+"value": "clamp"
+}
+},
+"rels": {}
+},
+{
+"path": "/Root/Looks/Textured/Normal",
+"type": "Shader",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"NodeDefAPI"
+],
+"attrs": {
+"info:id": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "UsdUVTexture"
+},
+"inputs:bias": {
+"type": "float4",
+"variability": "VariabilityVarying",
+"value": [
+-1.0,
+-1.0,
+-1.0,
+0.0
+]
+},
+"inputs:file": {
+"type": "asset",
+"variability": "VariabilityVarying",
+"value": {
+"asset": "checker.png"
+}
+},
+"inputs:scale": {
+"type": "float4",
+"variability": "VariabilityVarying",
+"value": [
+2.0,
+2.0,
+2.0,
+1.0
+]
+},
+"inputs:sourceColorSpace": {
+"type": "token",
+"variability": "VariabilityVarying",
+"value": "raw"
+},
+"inputs:st": {
+"type": "float2",
+"variability": "VariabilityVarying",
+"connect": [
+"/Root/Looks/Textured/Reader.outputs:result"
+],
+"value": null
+}
+},
+"rels": {}
+},
+{
+"path": "/Root/Looks/Plain",
+"type": "Material",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"outputs:surface": {
+"type": "token",
+"variability": "VariabilityVarying",
+"connect": [
+"/Root/Looks/Plain/S.outputs:surface"
+],
+"value": null
+}
+},
+"rels": {}
+},
+{
+"path": "/Root/Looks/Plain/S",
+"type": "Shader",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"NodeDefAPI"
+],
+"attrs": {
+"info:id": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "UsdPreviewSurface"
+},
+"inputs:diffuseColor": {
+"type": "color3f",
+"variability": "VariabilityVarying",
+"value": [
+1.0,
+1.0,
+0.0
+]
+}
+},
+"rels": {}
+},
+{
+"path": "/Root/Looks/Interface",
+"type": "Material",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"inputs:rough": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 0.8
+},
+"inputs:tint": {
+"type": "color3f",
+"variability": "VariabilityVarying",
+"value": [
+0.3,
+0.6,
+0.2
+]
+},
+"outputs:surface": {
+"type": "token",
+"variability": "VariabilityVarying",
+"connect": [
+"/Root/Looks/Interface/S.outputs:surface"
+],
+"value": null
+}
+},
+"rels": {}
+},
+{
+"path": "/Root/Looks/Interface/S",
+"type": "Shader",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"NodeDefAPI"
+],
+"attrs": {
+"info:id": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "UsdPreviewSurface"
+},
+"inputs:diffuseColor": {
+"type": "color3f",
+"variability": "VariabilityVarying",
+"connect": [
+"/Root/Looks/Interface.inputs:tint"
+],
+"value": null
+},
+"inputs:metallic": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 0.5
+},
+"inputs:roughness": {
+"type": "float",
+"variability": "VariabilityVarying",
+"connect": [
+"/Root/Looks/Interface.inputs:rough"
+],
+"value": null
+}
+},
+"rels": {}
+}
+]
+}

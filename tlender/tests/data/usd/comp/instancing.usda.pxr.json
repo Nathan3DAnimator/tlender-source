@@ -1,0 +1,495 @@
+{
+"blender": "5.1.2",
+"file": "instancing.usda",
+"stage": {
+"upAxis": "Z",
+"metersPerUnit": 1.0,
+"startTimeCode": 0.0,
+"endTimeCode": 0.0,
+"timeCodesPerSecond": 24.0,
+"framesPerSecond": 24.0,
+"defaultPrim": "Scene"
+},
+"prims": [
+{
+"path": "/Scene",
+"type": "Xform",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Scene/Inst1",
+"type": "Xform",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": true,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+-5.0,
+0.0,
+0.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+-5.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+-5.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Scene/Inst1/Geo",
+"type": "Mesh",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": true,
+"apiSchemas": [
+"MaterialBindingAPI"
+],
+"attrs": {
+"faceVertexCounts": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+3
+]
+},
+"faceVertexIndices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+0,
+1,
+2
+]
+},
+"points": {
+"type": "point3f[]",
+"variability": "VariabilityVarying",
+"value": [
+[
+0.0,
+0.0,
+0.0
+],
+[
+1.0,
+0.0,
+0.0
+],
+[
+0.0,
+1.0,
+0.0
+]
+]
+}
+},
+"rels": {
+"material:binding": [
+"/Scene/Inst1/Mat"
+]
+},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+-5.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false,
+"material": "/Scene/Inst1/Mat"
+},
+{
+"path": "/Scene/Inst1/Mat",
+"type": "Material",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": true,
+"apiSchemas": [],
+"attrs": {
+"outputs:surface": {
+"type": "token",
+"variability": "VariabilityVarying",
+"connect": [
+"/Scene/Inst1/Mat/S.outputs:surface"
+],
+"value": null
+}
+},
+"rels": {}
+},
+{
+"path": "/Scene/Inst1/Mat/S",
+"type": "Shader",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": true,
+"apiSchemas": [
+"NodeDefAPI"
+],
+"attrs": {
+"info:id": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "UsdPreviewSurface"
+},
+"inputs:diffuseColor": {
+"type": "color3f",
+"variability": "VariabilityVarying",
+"value": [
+0.0,
+1.0,
+0.0
+]
+}
+},
+"rels": {}
+},
+{
+"path": "/Scene/Inst2",
+"type": "Xform",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": true,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+-10.0,
+0.0,
+0.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+-10.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+-10.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Scene/Inst2/Geo",
+"type": "Mesh",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": true,
+"apiSchemas": [
+"MaterialBindingAPI"
+],
+"attrs": {
+"faceVertexCounts": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+3
+]
+},
+"faceVertexIndices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+0,
+1,
+2
+]
+},
+"points": {
+"type": "point3f[]",
+"variability": "VariabilityVarying",
+"value": [
+[
+0.0,
+0.0,
+0.0
+],
+[
+1.0,
+0.0,
+0.0
+],
+[
+0.0,
+1.0,
+0.0
+]
+]
+}
+},
+"rels": {
+"material:binding": [
+"/Scene/Inst2/Mat"
+]
+},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+-10.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false,
+"material": "/Scene/Inst2/Mat"
+},
+{
+"path": "/Scene/Inst2/Mat",
+"type": "Material",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": true,
+"apiSchemas": [],
+"attrs": {
+"outputs:surface": {
+"type": "token",
+"variability": "VariabilityVarying",
+"connect": [
+"/Scene/Inst2/Mat/S.outputs:surface"
+],
+"value": null
+}
+},
+"rels": {}
+},
+{
+"path": "/Scene/Inst2/Mat/S",
+"type": "Shader",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": true,
+"apiSchemas": [
+"NodeDefAPI"
+],
+"attrs": {
+"info:id": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "UsdPreviewSurface"
+},
+"inputs:diffuseColor": {
+"type": "color3f",
+"variability": "VariabilityVarying",
+"value": [
+0.0,
+1.0,
+0.0
+]
+}
+},
+"rels": {}
+}
+]
+}

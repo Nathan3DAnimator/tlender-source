@@ -1,0 +1,724 @@
+add_armature|add_armature|Braço|
+add_armature|add_armature|Cabo|
+add_armature|add_armature|Cadeia|
+add_armature|add_armature|Cauda / tentáculo|
+add_armature|add_armature|Coluna|
+add_armature|add_armature|Engrenagens|
+add_armature|add_armature|Face|
+add_armature|add_armature|Humano com rosto|
+add_armature|add_armature|Humano simples|
+add_armature|add_armature|Humano|
+add_armature|add_armature|Osso único|
+add_armature|add_armature|Ossos básicos|
+add_armature|add_armature|Perna|
+add_armature|add_armature|Pistão|
+add_armature|add_armature|Quadrúpede|
+add_curve|add_curve|Bézier|
+add_curve|add_curve|Caminho|
+add_curve|add_curve|Curva NURBS|
+add_curve|add_curve|Círculo NURBS|
+add_curve|add_curve|Círculo|
+add_curve|add_curve|Loft pelas curvas selecionadas|
+add_curve|add_curve|Spline Wrap na malha ativa|
+add_curve|add_curve|Texto 3D|
+add_field|add_field|Arrasto|
+add_field|add_field|Carga|
+add_field|add_field|Harmônico|
+add_field|add_field|Intensidade|
+add_field|add_field|Lennard-Jones|
+add_field|add_field|Magnético|
+add_field|add_field|Turbulência|
+add_field|add_field|Vento|
+add_field|add_field|Vórtice|
+add_hair|add_hair|Cabelo longo|
+add_hair|add_hair|Espalhar objetos|
+add_hair|add_hair|Hair vazio|
+add_hair|add_hair|Pelagem|
+add_light|add_light|Holofote|
+add_light|add_light|Pontual|
+add_light|add_light|Predefinições de luz|Holofote fresnel|
+add_light|add_light|Predefinições de luz|Luz de anel|
+add_light|add_light|Predefinições de luz|Luz de janela|
+add_light|add_light|Predefinições de luz|Luz divina|
+add_light|add_light|Predefinições de luz|Luz prática (2700 K)|
+add_light|add_light|Predefinições de luz|Octa box|
+add_light|add_light|Predefinições de luz|Portal do céu|
+add_light|add_light|Predefinições de luz|Softbox|
+add_light|add_light|Predefinições de luz|Sol da hora dourada|
+add_light|add_light|Predefinições de luz|Sol do meio-dia|
+add_light|add_light|Predefinições de luz|Strip box|
+add_light|add_light|Rigs de luz|Borboleta (paramount)|
+add_light|add_light|Rigs de luz|Externo (sol e céu)|
+add_light|add_light|Rigs de luz|Loop|
+add_light|add_light|Rigs de luz|Produto|
+add_light|add_light|Rigs de luz|Rembrandt|
+add_light|add_light|Rigs de luz|Retrato|
+add_light|add_light|Rigs de luz|Separar faces (Split)|
+add_light|add_light|Rigs de luz|Três pontos|
+add_light|add_light|Sol|
+add_light|add_light|Área|
+add_mesh|add_mesh|Cilindro|
+add_mesh|add_mesh|Cone|
+add_mesh|add_mesh|Cubo|
+add_mesh|add_mesh|Esfera UV|
+add_mesh|add_mesh|Icoesfera|
+add_mesh|add_mesh|Plano|
+add_mesh|add_mesh|Toro|
+add_particles|add_particles|Chuva|
+add_particles|add_particles|Enxame|
+add_particles|add_particles|Explosão|
+add_particles|add_particles|Faíscas|
+add_particles|add_particles|Fonte|
+add_particles|add_particles|Fumaça (pontos)|
+add_particles|add_particles|Neve|
+add_particles|add_particles|Padrão|
+add_particles|add_particles|Poeira|
+add_sim|add_sim|Clima|Chuva forte|
+add_sim|add_sim|Clima|Chuva fraca|
+add_sim|add_sim|Clima|Chuva moderada|
+add_sim|add_sim|Clima|Garoa|
+add_sim|add_sim|Clima|Nevasca|
+add_sim|add_sim|Clima|Neve fraca|
+add_sim|add_sim|Clima|Neve|
+add_sim|add_sim|Clima|Tempestade de chuva|
+add_sim|add_sim|Cordas|Barbante|
+add_sim|add_sim|Cordas|Cabo|
+add_sim|add_sim|Cordas|Corda a partir da curva|
+add_sim|add_sim|Cordas|Corda|
+add_sim|add_sim|Cordas|Mangueira|
+add_sim|add_sim|Corpos macios|Bola de borracha|
+add_sim|add_sim|Corpos macios|Corpo macio nos selecionados|
+add_sim|add_sim|Corpos macios|Gelatina|
+add_sim|add_sim|Corpos rígidos|Cadeia|
+add_sim|add_sim|Corpos rígidos|Cair com física|
+add_sim|add_sim|Corpos rígidos|Colar com quebra|
+add_sim|add_sim|Corpos rígidos|Corrente pendurada|
+add_sim|add_sim|Corpos rígidos|Demolição|
+add_sim|add_sim|Corpos rígidos|Dominós|
+add_sim|add_sim|Corpos rígidos|Esferas caindo|
+add_sim|add_sim|Corpos rígidos|Pilha de caixas|
+add_sim|add_sim|Céu|Chuva|
+add_sim|add_sim|Céu|Ciclo de dia e noite|
+add_sim|add_sim|Céu|Crepúsculo|
+add_sim|add_sim|Céu|Céu limpo|
+add_sim|add_sim|Céu|Linha de tempestade|
+add_sim|add_sim|Céu|Lua cheia|
+add_sim|add_sim|Céu|Manhã|
+add_sim|add_sim|Céu|Meio-dia|
+add_sim|add_sim|Céu|Nascer do sol|
+add_sim|add_sim|Céu|Noite estrelada|
+add_sim|add_sim|Céu|Nublado|
+add_sim|add_sim|Céu|Parcialmente nublado|
+add_sim|add_sim|Céu|Pôr do sol|
+add_sim|add_sim|Céu|Supercélula ao longe|
+add_sim|add_sim|Céu|Tarde|
+add_sim|add_sim|Céu|Tempestade ao pôr do sol|
+add_sim|add_sim|Céu|Tempestade de dia|
+add_sim|add_sim|Céu|Tempestade à noite|
+add_sim|add_sim|Céu|Tempestade|
+add_sim|add_sim|Destruição|Estilhaçar|
+add_sim|add_sim|Destruição|Explodir|
+add_sim|add_sim|Destruição|Fratura|
+add_sim|add_sim|Destruição|Lascar|
+add_sim|add_sim|Destruição|Parede de concreto|
+add_sim|add_sim|Destruição|Parede de tijolos|
+add_sim|add_sim|Destruição|Parede e bola de demolição|
+add_sim|add_sim|Destruição|Placa de metal|
+add_sim|add_sim|Destruição|Tronco de madeira|
+add_sim|add_sim|Destruição|Vidraça e bola|
+add_sim|add_sim|Destruição|Vidro|
+add_sim|add_sim|Fogo e fumaça|Chama de fogão|
+add_sim|add_sim|Fogo e fumaça|Chaminé|
+add_sim|add_sim|Fogo e fumaça|Disparo (muzzle flash)|
+add_sim|add_sim|Fogo e fumaça|Erupção vulcânica|
+add_sim|add_sim|Fogo e fumaça|Explosão aérea|
+add_sim|add_sim|Fogo e fumaça|Explosão de artilharia|
+add_sim|add_sim|Fogo e fumaça|Explosão de gás|
+add_sim|add_sim|Fogo e fumaça|Explosão de jogo|
+add_sim|add_sim|Fogo e fumaça|Explosão mágica|
+add_sim|add_sim|Fogo e fumaça|Explosão rápida|
+add_sim|add_sim|Fogo e fumaça|Fogo de jogo|
+add_sim|add_sim|Fogo e fumaça|Fogo mágico|
+add_sim|add_sim|Fogo e fumaça|Fogo no chão|
+add_sim|add_sim|Fogo e fumaça|Fogo rápido|
+add_sim|add_sim|Fogo e fumaça|Fogueira|
+add_sim|add_sim|Fogo e fumaça|Fumaça de gelo seco|
+add_sim|add_sim|Fogo e fumaça|Fumaça leve|
+add_sim|add_sim|Fogo e fumaça|Fumaça rápida|
+add_sim|add_sim|Fogo e fumaça|Incêndio de óleo|
+add_sim|add_sim|Fogo e fumaça|Jato de fogo|
+add_sim|add_sim|Fogo e fumaça|Jato de vapor|
+add_sim|add_sim|Fogo e fumaça|Nebulosa|
+add_sim|add_sim|Fogo e fumaça|Poeira de impacto|
+add_sim|add_sim|Fogo e fumaça|Rastro mágico|
+add_sim|add_sim|Fogo e fumaça|Tocha|
+add_sim|add_sim|Fogo e fumaça|Vela|
+add_sim|add_sim|Líquidos|Barco no oceano com tanque FLIP|
+add_sim|add_sim|Líquidos|Barco no oceano|
+add_sim|add_sim|Líquidos|Cachoeira|
+add_sim|add_sim|Líquidos|Encher o cubo|
+add_sim|add_sim|Líquidos|Fonte|
+add_sim|add_sim|Líquidos|Gosma|
+add_sim|add_sim|Líquidos|Gota|
+add_sim|add_sim|Líquidos|Jatos cruzados|
+add_sim|add_sim|Líquidos|Lava|
+add_sim|add_sim|Líquidos|Líquido rápido|
+add_sim|add_sim|Líquidos|Mel|
+add_sim|add_sim|Líquidos|Mercúrio|
+add_sim|add_sim|Líquidos|Objetos flutuando|
+add_sim|add_sim|Líquidos|Oceano|
+add_sim|add_sim|Líquidos|Ondas|
+add_sim|add_sim|Líquidos|Pasta de dente|
+add_sim|add_sim|Líquidos|Piscina com cáusticas|
+add_sim|add_sim|Líquidos|Rastro de barco|
+add_sim|add_sim|Líquidos|Represa rompendo|
+add_sim|add_sim|Líquidos|Respingo de bola|
+add_sim|add_sim|Líquidos|Splat na parede|
+add_sim|add_sim|Queimar e molhar|Camada molhada|
+add_sim|add_sim|Queimar e molhar|Encharcar|
+add_sim|add_sim|Queimar e molhar|Papel queimando|
+add_sim|add_sim|Queimar e molhar|Queimar como papel|
+add_sim|add_sim|Queimar e molhar|Queimar|
+add_sim|add_sim|Queimar e molhar|Tronco carbonizando|
+add_sim|add_sim|Receitas de VFX|Barco no oceano|
+add_sim|add_sim|Receitas de VFX|Coluna de fogo|
+add_sim|add_sim|Receitas de VFX|Explosão com destroços|
+add_sim|add_sim|Receitas de VFX|O mar se abre|
+add_sim|add_sim|Receitas de VFX|Prédio desabando|
+add_sim|add_sim|Tecidos|Bandeira|
+add_sim|add_sim|Tecidos|Cortina|
+add_sim|add_sim|Tecidos|Roupa no personagem|
+add_sim|add_sim|Tecidos|Tecido sobre o objeto|
+add_sim|add_sim|Tecidos|Toalha na mesa|
+add_sim|add_sim|Terreno|Areia molhada|
+add_sim|add_sim|Terreno|Areia|
+add_sim|add_sim|Terreno|Cascalho|
+add_sim|add_sim|Terreno|Criatura saindo da terra|
+add_sim|add_sim|Terreno|Deformable Terrain|
+add_sim|add_sim|Terreno|Lama|
+add_sim|add_sim|Terreno|Neve|
+add_sim|add_sim|Terreno|Rastros na neve|
+add_sim|add_sim|Terreno|Terra|
+add_sim|add_sim|Vegetação|Arbustos|
+add_sim|add_sim|Vegetação|Bosque|
+add_sim|add_sim|Vegetação|Campo de grama|
+add_sim|add_sim|Vegetação|Canteiro de grama com física|
+add_sim|add_sim|Vegetação|Grama alta|
+add_sim|add_sim|Vegetação|Grama nos selecionados|
+add_sim|add_sim|Vegetação|Grama seca|
+add_sim|add_sim|Vegetação|Gramado|
+add_sim|add_sim|Vegetação|Grama|
+add_sim|add_sim|Vegetação|Tornar planta|
+add_sim|add_sim|Vegetação|Árvore com vento|
+add_sim|add_sim|Vegetação|Árvore destrutível|
+add_sim|add_sim|Vegetação|Árvore e bola de demolição|
+add_sim|add_sim|Voxels|Cascata de blocos|
+add_sim|add_sim|Voxels|Fonte termal|
+add_sim|add_sim|Voxels|Fumaça em blocos|
+add_sim|add_sim|Voxels|Gás em voxels rápido|
+add_sim|add_sim|Voxels|Gás pesado|
+add_sim|add_sim|Voxels|Lago enchendo|
+add_sim|add_sim|Voxels|Lava em blocos|
+add_sim|add_sim|Voxels|Líquido em voxels rápido|
+add_sim|add_sim|Voxels|Água infinita|
+add|add|Armature|Braço|
+add|add|Armature|Cabo|
+add|add|Armature|Cadeia|
+add|add|Armature|Cauda / tentáculo|
+add|add|Armature|Coluna|
+add|add|Armature|Engrenagens|
+add|add|Armature|Face|
+add|add|Armature|Humano com rosto|
+add|add|Armature|Humano simples|
+add|add|Armature|Humano|
+add|add|Armature|Osso único|
+add|add|Armature|Ossos básicos|
+add|add|Armature|Perna|
+add|add|Armature|Pistão|
+add|add|Armature|Quadrúpede|
+add|add|Campo de força|Arrasto|
+add|add|Campo de força|Carga|
+add|add|Campo de força|Harmônico|
+add|add|Campo de força|Intensidade|
+add|add|Campo de força|Lennard-Jones|
+add|add|Campo de força|Magnético|
+add|add|Campo de força|Turbulência|
+add|add|Campo de força|Vento|
+add|add|Campo de força|Vórtice|
+add|add|Curva|Bézier|
+add|add|Curva|Caminho|
+add|add|Curva|Curva NURBS|
+add|add|Curva|Círculo NURBS|
+add|add|Curva|Círculo|
+add|add|Curva|Loft pelas curvas selecionadas|
+add|add|Curva|Spline Wrap na malha ativa|
+add|add|Curva|Texto 3D|
+add|add|Câmera|
+add|add|Empty|Eixos simples|
+add|add|Hair|Cabelo longo|
+add|add|Hair|Espalhar objetos|
+add|add|Hair|Hair vazio|
+add|add|Hair|Pelagem|
+add|add|Imagem|Fundo...|
+add|add|Imagem|Referência...|
+add|add|Instância de coleção|Collection##inst1|
+add|add|Luz|Holofote|
+add|add|Luz|Pontual|
+add|add|Luz|Predefinições de luz|Holofote fresnel|
+add|add|Luz|Predefinições de luz|Luz de anel|
+add|add|Luz|Predefinições de luz|Luz de janela|
+add|add|Luz|Predefinições de luz|Luz divina|
+add|add|Luz|Predefinições de luz|Luz prática (2700 K)|
+add|add|Luz|Predefinições de luz|Octa box|
+add|add|Luz|Predefinições de luz|Portal do céu|
+add|add|Luz|Predefinições de luz|Softbox|
+add|add|Luz|Predefinições de luz|Sol da hora dourada|
+add|add|Luz|Predefinições de luz|Sol do meio-dia|
+add|add|Luz|Predefinições de luz|Strip box|
+add|add|Luz|Rigs de luz|Borboleta (paramount)|
+add|add|Luz|Rigs de luz|Externo (sol e céu)|
+add|add|Luz|Rigs de luz|Loop|
+add|add|Luz|Rigs de luz|Produto|
+add|add|Luz|Rigs de luz|Rembrandt|
+add|add|Luz|Rigs de luz|Retrato|
+add|add|Luz|Rigs de luz|Separar faces (Split)|
+add|add|Luz|Rigs de luz|Três pontos|
+add|add|Luz|Sol|
+add|add|Luz|Área|
+add|add|Malha|Cilindro|
+add|add|Malha|Cone|
+add|add|Malha|Cubo|
+add|add|Malha|Esfera UV|
+add|add|Malha|Icoesfera|
+add|add|Malha|Plano|
+add|add|Malha|Toro|
+add|add|Partículas|Chuva|
+add|add|Partículas|Enxame|
+add|add|Partículas|Explosão|
+add|add|Partículas|Faíscas|
+add|add|Partículas|Fonte|
+add|add|Partículas|Fumaça (pontos)|
+add|add|Partículas|Neve|
+add|add|Partículas|Padrão|
+add|add|Partículas|Poeira|
+add|add|Simulação|Clima|Chuva forte|
+add|add|Simulação|Clima|Chuva fraca|
+add|add|Simulação|Clima|Chuva moderada|
+add|add|Simulação|Clima|Garoa|
+add|add|Simulação|Clima|Nevasca|
+add|add|Simulação|Clima|Neve fraca|
+add|add|Simulação|Clima|Neve|
+add|add|Simulação|Clima|Tempestade de chuva|
+add|add|Simulação|Cordas|Barbante|
+add|add|Simulação|Cordas|Cabo|
+add|add|Simulação|Cordas|Corda a partir da curva|
+add|add|Simulação|Cordas|Corda|
+add|add|Simulação|Cordas|Mangueira|
+add|add|Simulação|Corpos macios|Bola de borracha|
+add|add|Simulação|Corpos macios|Corpo macio nos selecionados|
+add|add|Simulação|Corpos macios|Gelatina|
+add|add|Simulação|Corpos rígidos|Cadeia|
+add|add|Simulação|Corpos rígidos|Cair com física|
+add|add|Simulação|Corpos rígidos|Colar com quebra|
+add|add|Simulação|Corpos rígidos|Corrente pendurada|
+add|add|Simulação|Corpos rígidos|Demolição|
+add|add|Simulação|Corpos rígidos|Dominós|
+add|add|Simulação|Corpos rígidos|Esferas caindo|
+add|add|Simulação|Corpos rígidos|Pilha de caixas|
+add|add|Simulação|Céu|Chuva|
+add|add|Simulação|Céu|Ciclo de dia e noite|
+add|add|Simulação|Céu|Crepúsculo|
+add|add|Simulação|Céu|Céu limpo|
+add|add|Simulação|Céu|Linha de tempestade|
+add|add|Simulação|Céu|Lua cheia|
+add|add|Simulação|Céu|Manhã|
+add|add|Simulação|Céu|Meio-dia|
+add|add|Simulação|Céu|Nascer do sol|
+add|add|Simulação|Céu|Noite estrelada|
+add|add|Simulação|Céu|Nublado|
+add|add|Simulação|Céu|Parcialmente nublado|
+add|add|Simulação|Céu|Pôr do sol|
+add|add|Simulação|Céu|Supercélula ao longe|
+add|add|Simulação|Céu|Tarde|
+add|add|Simulação|Céu|Tempestade ao pôr do sol|
+add|add|Simulação|Céu|Tempestade de dia|
+add|add|Simulação|Céu|Tempestade à noite|
+add|add|Simulação|Céu|Tempestade|
+add|add|Simulação|Destruição|Estilhaçar|
+add|add|Simulação|Destruição|Explodir|
+add|add|Simulação|Destruição|Fratura|
+add|add|Simulação|Destruição|Lascar|
+add|add|Simulação|Destruição|Parede de concreto|
+add|add|Simulação|Destruição|Parede de tijolos|
+add|add|Simulação|Destruição|Parede e bola de demolição|
+add|add|Simulação|Destruição|Placa de metal|
+add|add|Simulação|Destruição|Tronco de madeira|
+add|add|Simulação|Destruição|Vidraça e bola|
+add|add|Simulação|Destruição|Vidro|
+add|add|Simulação|Fogo e fumaça|Chama de fogão|
+add|add|Simulação|Fogo e fumaça|Chaminé|
+add|add|Simulação|Fogo e fumaça|Disparo (muzzle flash)|
+add|add|Simulação|Fogo e fumaça|Erupção vulcânica|
+add|add|Simulação|Fogo e fumaça|Explosão aérea|
+add|add|Simulação|Fogo e fumaça|Explosão de artilharia|
+add|add|Simulação|Fogo e fumaça|Explosão de gás|
+add|add|Simulação|Fogo e fumaça|Explosão de jogo|
+add|add|Simulação|Fogo e fumaça|Explosão mágica|
+add|add|Simulação|Fogo e fumaça|Explosão rápida|
+add|add|Simulação|Fogo e fumaça|Fogo de jogo|
+add|add|Simulação|Fogo e fumaça|Fogo mágico|
+add|add|Simulação|Fogo e fumaça|Fogo no chão|
+add|add|Simulação|Fogo e fumaça|Fogo rápido|
+add|add|Simulação|Fogo e fumaça|Fogueira|
+add|add|Simulação|Fogo e fumaça|Fumaça de gelo seco|
+add|add|Simulação|Fogo e fumaça|Fumaça leve|
+add|add|Simulação|Fogo e fumaça|Fumaça rápida|
+add|add|Simulação|Fogo e fumaça|Incêndio de óleo|
+add|add|Simulação|Fogo e fumaça|Jato de fogo|
+add|add|Simulação|Fogo e fumaça|Jato de vapor|
+add|add|Simulação|Fogo e fumaça|Nebulosa|
+add|add|Simulação|Fogo e fumaça|Poeira de impacto|
+add|add|Simulação|Fogo e fumaça|Rastro mágico|
+add|add|Simulação|Fogo e fumaça|Tocha|
+add|add|Simulação|Fogo e fumaça|Vela|
+add|add|Simulação|Líquidos|Barco no oceano com tanque FLIP|
+add|add|Simulação|Líquidos|Barco no oceano|
+add|add|Simulação|Líquidos|Cachoeira|
+add|add|Simulação|Líquidos|Encher o cubo|
+add|add|Simulação|Líquidos|Fonte|
+add|add|Simulação|Líquidos|Gosma|
+add|add|Simulação|Líquidos|Gota|
+add|add|Simulação|Líquidos|Jatos cruzados|
+add|add|Simulação|Líquidos|Lava|
+add|add|Simulação|Líquidos|Líquido rápido|
+add|add|Simulação|Líquidos|Mel|
+add|add|Simulação|Líquidos|Mercúrio|
+add|add|Simulação|Líquidos|Objetos flutuando|
+add|add|Simulação|Líquidos|Oceano|
+add|add|Simulação|Líquidos|Ondas|
+add|add|Simulação|Líquidos|Pasta de dente|
+add|add|Simulação|Líquidos|Piscina com cáusticas|
+add|add|Simulação|Líquidos|Rastro de barco|
+add|add|Simulação|Líquidos|Represa rompendo|
+add|add|Simulação|Líquidos|Respingo de bola|
+add|add|Simulação|Líquidos|Splat na parede|
+add|add|Simulação|Queimar e molhar|Camada molhada|
+add|add|Simulação|Queimar e molhar|Encharcar|
+add|add|Simulação|Queimar e molhar|Papel queimando|
+add|add|Simulação|Queimar e molhar|Queimar como papel|
+add|add|Simulação|Queimar e molhar|Queimar|
+add|add|Simulação|Queimar e molhar|Tronco carbonizando|
+add|add|Simulação|Receitas de VFX|Barco no oceano|
+add|add|Simulação|Receitas de VFX|Coluna de fogo|
+add|add|Simulação|Receitas de VFX|Explosão com destroços|
+add|add|Simulação|Receitas de VFX|O mar se abre|
+add|add|Simulação|Receitas de VFX|Prédio desabando|
+add|add|Simulação|Tecidos|Bandeira|
+add|add|Simulação|Tecidos|Cortina|
+add|add|Simulação|Tecidos|Roupa no personagem|
+add|add|Simulação|Tecidos|Tecido sobre o objeto|
+add|add|Simulação|Tecidos|Toalha na mesa|
+add|add|Simulação|Terreno|Areia molhada|
+add|add|Simulação|Terreno|Areia|
+add|add|Simulação|Terreno|Cascalho|
+add|add|Simulação|Terreno|Criatura saindo da terra|
+add|add|Simulação|Terreno|Deformable Terrain|
+add|add|Simulação|Terreno|Lama|
+add|add|Simulação|Terreno|Neve|
+add|add|Simulação|Terreno|Rastros na neve|
+add|add|Simulação|Terreno|Terra|
+add|add|Simulação|Vegetação|Arbustos|
+add|add|Simulação|Vegetação|Bosque|
+add|add|Simulação|Vegetação|Campo de grama|
+add|add|Simulação|Vegetação|Canteiro de grama com física|
+add|add|Simulação|Vegetação|Grama alta|
+add|add|Simulação|Vegetação|Grama nos selecionados|
+add|add|Simulação|Vegetação|Grama seca|
+add|add|Simulação|Vegetação|Gramado|
+add|add|Simulação|Vegetação|Grama|
+add|add|Simulação|Vegetação|Tornar planta|
+add|add|Simulação|Vegetação|Árvore com vento|
+add|add|Simulação|Vegetação|Árvore destrutível|
+add|add|Simulação|Vegetação|Árvore e bola de demolição|
+add|add|Simulação|Voxels|Cascata de blocos|
+add|add|Simulação|Voxels|Fonte termal|
+add|add|Simulação|Voxels|Fumaça em blocos|
+add|add|Simulação|Voxels|Gás em voxels rápido|
+add|add|Simulação|Voxels|Gás pesado|
+add|add|Simulação|Voxels|Lago enchendo|
+add|add|Simulação|Voxels|Lava em blocos|
+add|add|Simulação|Voxels|Líquido em voxels rápido|
+add|add|Simulação|Voxels|Água infinita|
+edge|edge|Bevel (chanfro) das arestas|MESH_BEVEL
+edge|edge|Bridge de loops de arestas|
+edge|edge|Conectar anel|
+edge|edge|Crease das arestas|MESH_CREASE
+edge|edge|Deslizar arestas|
+edge|edge|Fluxo das arestas|
+edge|edge|Limpar aresta viva|
+edge|edge|Limpar seam|
+edge|edge|Loop Cut e deslizar|MESH_LOOPCUT
+edge|edge|Marcar aresta viva|
+edge|edge|Marcar seam|
+edge|edge|Peso de bevel das arestas|MESH_BWEIGHT
+edge|edge|Seams das ilhas|
+edge|edge|Subdividir|
+edit|edit|Pesquisar comandos...|SEARCH_MENU
+edit|edit|Preferências...|PREFERENCES
+edit|edit|Refazer|REDO
+edit|edit|Repetir o último comando|REPEAT_LAST
+edit|edit|Undo: mi44: antes|UNDO
+file_io|file_io|Anexar...|FILE_APPEND
+file_io|file_io|Exportar|Captura de movimento BVH (.bvh)...|
+file_io|file_io|Exportar|Exportadores especiais|After Effects (.jsx)...|
+file_io|file_io|Exportar|Exportadores especiais|Blender (.blend)...|
+file_io|file_io|Exportar|Exportadores especiais|OpenTimelineIO (.otio)...|
+file_io|file_io|Exportar|Exportadores especiais|Rivora Engine (.rasset)...|
+file_io|file_io|Exportar|Exportadores especiais|RealScan tracking (.rstrack, .json) (coming soon)|
+file_io|file_io|Exportar|Exportadores padrão|Alembic (.abc)...|
+file_io|file_io|Exportar|Exportadores padrão|FBX (.fbx)...|
+file_io|file_io|Exportar|Exportadores padrão|OpenVDB (.vdb)...|
+file_io|file_io|Exportar|Exportadores padrão|STL (.stl)...|
+file_io|file_io|Exportar|Exportadores padrão|Stanford PLY (.ply)...|
+file_io|file_io|Exportar|Exportadores padrão|Universal Scene Description (.usd*)...|
+file_io|file_io|Exportar|Exportadores padrão|Wavefront (.obj)...|
+file_io|file_io|Exportar|Exportadores padrão|glTF 2.0 (.glb/.gltf/.vrm)...|
+file_io|file_io|Importar|Captura de movimento BVH (.bvh)...|
+file_io|file_io|Importar|Importadores especiais|Blender (.blend)...|
+file_io|file_io|Importar|Importadores especiais|OpenTimelineIO (.otio)...|
+file_io|file_io|Importar|Importadores especiais|Rivora Engine (.rasset) (coming soon)|
+file_io|file_io|Importar|Importadores especiais|RealScan tracking (.rstrack, .json)...|
+file_io|file_io|Importar|Importadores padrão|Alembic (.abc)...|
+file_io|file_io|Importar|Importadores padrão|FBX (.fbx)...|
+file_io|file_io|Importar|Importadores padrão|OpenVDB (.vdb)...|
+file_io|file_io|Importar|Importadores padrão|STL (.stl)...|
+file_io|file_io|Importar|Importadores padrão|Stanford PLY (.ply)...|
+file_io|file_io|Importar|Importadores padrão|Universal Scene Description (.usd*)...|
+file_io|file_io|Importar|Importadores padrão|Wavefront (.obj)...|
+file_io|file_io|Importar|Importadores padrão|glTF 2.0 (.glb/.gltf/.vrm)...|
+file_io|file_io|Ligar...|FILE_LINK
+file_io|file_io|Pipeline...|
+file|file|Abrir...|FILE_OPEN
+file|file|Anexar...|FILE_APPEND
+file|file|Exportar|Captura de movimento BVH (.bvh)...|
+file|file|Exportar|Exportadores especiais|After Effects (.jsx)...|
+file|file|Exportar|Exportadores especiais|Blender (.blend)...|
+file|file|Exportar|Exportadores especiais|OpenTimelineIO (.otio)...|
+file|file|Exportar|Exportadores especiais|Rivora Engine (.rasset)...|
+file|file|Exportar|Exportadores especiais|RealScan tracking (.rstrack, .json) (coming soon)|
+file|file|Exportar|Exportadores padrão|Alembic (.abc)...|
+file|file|Exportar|Exportadores padrão|FBX (.fbx)...|
+file|file|Exportar|Exportadores padrão|OpenVDB (.vdb)...|
+file|file|Exportar|Exportadores padrão|STL (.stl)...|
+file|file|Exportar|Exportadores padrão|Stanford PLY (.ply)...|
+file|file|Exportar|Exportadores padrão|Universal Scene Description (.usd*)...|
+file|file|Exportar|Exportadores padrão|Wavefront (.obj)...|
+file|file|Exportar|Exportadores padrão|glTF 2.0 (.glb/.gltf/.vrm)...|
+file|file|Importar|Captura de movimento BVH (.bvh)...|
+file|file|Importar|Importadores especiais|Blender (.blend)...|
+file|file|Importar|Importadores especiais|OpenTimelineIO (.otio)...|
+file|file|Importar|Importadores especiais|Rivora Engine (.rasset) (coming soon)|
+file|file|Importar|Importadores especiais|RealScan tracking (.rstrack, .json)...|
+file|file|Importar|Importadores padrão|Alembic (.abc)...|
+file|file|Importar|Importadores padrão|FBX (.fbx)...|
+file|file|Importar|Importadores padrão|OpenVDB (.vdb)...|
+file|file|Importar|Importadores padrão|STL (.stl)...|
+file|file|Importar|Importadores padrão|Stanford PLY (.ply)...|
+file|file|Importar|Importadores padrão|Universal Scene Description (.usd*)...|
+file|file|Importar|Importadores padrão|Wavefront (.obj)...|
+file|file|Importar|Importadores padrão|glTF 2.0 (.glb/.gltf/.vrm)...|
+file|file|Ligar...|FILE_LINK
+file|file|Novo|FILE_NEW
+file|file|Padrões da interface|Carregar padrão de fábrica...|
+file|file|Padrões da interface|Carregar padrão do usuário|
+file|file|Padrões da interface|Restaurar preferências salvas|
+file|file|Padrões da interface|Salvar padrão do usuário|
+file|file|Padrões da interface|Salvar preferências automaticamente|
+file|file|Padrões da interface|Salvar preferências|
+file|file|Pipeline...|
+file|file|Recuperar|Autossalvamento|
+file|file|Sair|QUIT
+file|file|Salvar como...|FILE_SAVE_AS
+file|file|Salvar incremental|FILE_SAVE_INCREMENT
+file|file|Salvar|FILE_SAVE
+help|help|Atalhos de teclado|
+help|help|Configuração rápida...|
+help|help|Demonstração do ImGui|
+help|help|Enviar sugestão...|
+help|help|Folha de atalhos para imprimir (PDF)...|
+help|help|Manual|HELP
+help|help|Notas da versão|
+help|help|Pasta dos relatórios de crash|
+help|help|Procurar atualizações...|
+help|help|Registro de teste|Abrir a pasta do registro|
+help|help|Registro de teste|Começar uma tarefa|
+help|help|Registro de teste|Gravar o registro (arquivo local)|
+help|help|Reportar um bug...|
+help|help|Sobre o Tlender|
+help|help|Tela de abertura|
+merge|merge|Mesclar malhas...|MERGE_MESHES
+merge|merge|Unir|JOIN
+object|object|Afetar só as origens|AFFECT_ORIGINS
+object|object|Agrupar objetos|GROUP
+object|object|Booleano|Aplicar booleanos do ativo|
+object|object|Booleano|Corte desenhado...|BOXCUT
+object|object|Booleano|Diferença|BOOL_DIFFERENCE
+object|object|Booleano|Difference##auto|BOOL_AUTO_DIFFERENCE
+object|object|Booleano|Fatiar|BOOL_SLICE
+object|object|Booleano|Intersect##auto|BOOL_AUTO_INTERSECT
+object|object|Booleano|Interseção|BOOL_INTERSECT
+object|object|Booleano|Slice##auto|BOOL_AUTO_SLICE
+object|object|Booleano|Union##auto|BOOL_AUTO_UNION
+object|object|Booleano|União|BOOL_UNION
+object|object|Colar objetos|PASTE_OBJECTS
+object|object|Coleção|Criar nova coleção|COLL_NEW
+object|object|Coleção|Ligar à coleção...|COLL_LINK
+object|object|Coleção|Mover para coleção...|COLL_MOVE
+object|object|Copiar objetos|COPY_OBJECTS
+object|object|Corpo rígido|Adicionar ativo|
+object|object|Corpo rígido|Adicionar passivo|
+object|object|Corpo rígido|Aplicar transformação|
+object|object|Corpo rígido|Bake para keyframes|
+object|object|Corpo rígido|Copiar do ativo|
+object|object|Corpo rígido|Corrente (entre selecionados ou na curva)|
+object|object|Corpo rígido|Excluir|
+object|object|Desagrupar objetos|UNGROUP
+object|object|Duplicar ligado|DUPLICATE_LINKED
+object|object|Duplicar objetos|DUPLICATE
+object|object|Excluir histórico|De todos os objetos (manter deformadores)|
+object|object|Excluir histórico|De todos os objetos|
+object|object|Excluir histórico|Excluir histórico (manter deformadores)|DELETE_HISTORY_KEEP
+object|object|Excluir histórico|Excluir histórico|DELETE_HISTORY
+object|object|Excluir|DELETE
+object|object|Histórico de construção|Gravar histórico de construção|
+object|object|Histórico de construção|Nós do histórico...|
+object|object|Mesclar malhas...|MERGE_MESHES
+object|object|Mostrar/Ocultar|Ocultar não selecionados|HIDE_UNSELECTED
+object|object|Mostrar/Ocultar|Ocultar selecionados|HIDE
+object|object|Mostrar/Ocultar|Reexibir ocultos|UNHIDE
+object|object|Pivô|Afetar só os pivôs|
+object|object|Pivô|Assar pivô|
+object|object|Pivô|Centralizar pivô|
+object|object|Pivô|Zerar pivô|
+object|object|Transformação|Escalar|SCALE
+object|object|Transformação|Mover|GRAB
+object|object|Transformação|Rotacionar|ROTATE
+object|object|Unir|JOIN
+object|shade|Sombreamento plano|
+object|shade|Sombreamento suave automático|
+object|shade|Sombreamento suave por ângulo|
+object|shade|Sombreamento suave|
+object|shade|Weighted Normal|
+object|snap|Cursor para a origem do mundo|
+object|snap|Cursor para a seleção|
+object|snap|Cursor para o ativo|
+object|snap|Seleção para o cursor (manter deslocamento)|
+object|snap|Seleção para o cursor|
+render|render|Parar renderização|
+render|render|Playblast...|
+render|render|Renderizar animação...|RENDER_ANIMATION
+render|render|Renderizar imagem|RENDER_IMAGE
+render|render|Renderizar áudio...|
+render|render|Salvar imagem...|
+render|render|Ver resultado|RENDER_VIEW
+select|select|Inverter|SELECT_INVERT
+select|select|Nenhum|DESELECT_ALL
+select|select|Selecionar aleatório|
+select|select|Selecionar câmera ativa|
+select|select|Selecionar espelho|
+select|select|Selecionar tudo por tipo|Armature|
+select|select|Selecionar tudo por tipo|Curva|
+select|select|Selecionar tudo por tipo|Câmera|
+select|select|Selecionar tudo por tipo|Empty|
+select|select|Selecionar tudo por tipo|Hair|
+select|select|Selecionar tudo por tipo|Luz|
+select|select|Selecionar tudo por tipo|Malha|
+select|select|Selecionar tudo por tipo|Volume|
+select|select|Seleção circular|SELECT_CIRCLE
+select|select|Seleção por caixa|SELECT_BOX
+select|select|Seleção por laço|SELECT_LASSO
+select|select|Tudo|SELECT_ALL
+shade|shade|Sombreamento plano|
+shade|shade|Sombreamento suave automático|
+shade|shade|Sombreamento suave por ângulo|
+shade|shade|Sombreamento suave|
+shade|shade|Weighted Normal|
+snap|snap|Cursor para a origem do mundo|
+snap|snap|Cursor para a seleção|
+snap|snap|Cursor para o ativo|
+snap|snap|Seleção para o cursor (manter deslocamento)|
+snap|snap|Seleção para o cursor|
+uv|uv|Desembrulhar automático|
+uv|uv|Desembrulhar|
+uv|uv|Limpar seam|
+uv|uv|Marcar seam|
+uv|uv|Projetar da vista|
+uv|uv|Projeção UV inteligente|
+uv|uv|Projeção cilíndrica|
+uv|uv|Projeção cúbica|
+uv|uv|Projeção esférica|
+uv|uv|Redefinir UVs|
+uv|uv|Seams das ilhas|
+view|view|Barra de ferramentas|TOOLBAR
+view|view|Câmeras|Alinhar câmera à vista|CAMERA_TO_VIEW
+view|view|Câmeras|Câmera ativa|VIEW_CAMERA
+view|view|Enquadrar seleção|VIEW_SELECTED
+view|view|Enquadrar tudo|VIEW_ALL
+view|view|Mostrar grade|
+view|view|Navegação|Navegação em primeira pessoa|WALK
+view|view|Navegação|Orbitar para a direita|VIEW_ORBIT_RIGHT
+view|view|Navegação|Orbitar para a esquerda|VIEW_ORBIT_LEFT
+view|view|Navegação|Orbitar para baixo|VIEW_ORBIT_DOWN
+view|view|Navegação|Orbitar para cima|VIEW_ORBIT_UP
+view|view|Painel lateral|SIDEBAR
+view|view|Perspectiva / Ortográfica|VIEW_PERSP_ORTHO
+view|view|Playblast...|
+view|view|Ponto de vista|Baixo|VIEW_BOTTOM
+view|view|Ponto de vista|Direita|VIEW_RIGHT
+view|view|Ponto de vista|Esquerda|VIEW_LEFT
+view|view|Ponto de vista|Frente|VIEW_FRONT
+view|view|Ponto de vista|Topo|VIEW_TOP
+view|view|Ponto de vista|Trás|VIEW_BACK
+view|view|Raio X|XRAY
+view|view|Vista local|LOCAL_VIEW
+view|view|Área|Maximizar área|AREA_MAXIMIZE
+window|window|Captura ao vivo...|
+window|window|Episódio...|
+window|window|Fechar janelas flutuantes|
+window|window|Maximizar área|AREA_MAXIMIZE
+window|window|Nova janela flutuante|AnimGraph|
+window|window|Nova janela flutuante|Biblioteca de poses|
+window|window|Nova janela flutuante|Camadas de animação|
+window|window|Nova janela flutuante|Camadas de textura|
+window|window|Nova janela flutuante|Compositor|
+window|window|Nova janela flutuante|Console Python|
+window|window|Nova janela flutuante|Controles faciais|
+window|window|Nova janela flutuante|Dope Sheet|AREA_TYPE_DOPESHEET
+window|window|Nova janela flutuante|Editor de UV|
+window|window|Nova janela flutuante|Editor de clipe|AREA_TYPE_CLIP
+window|window|Nova janela flutuante|Editor de gráficos|AREA_TYPE_GRAPH
+window|window|Nova janela flutuante|Editor de imagem|AREA_TYPE_IMAGE
+window|window|Nova janela flutuante|Editor de luzes|
+window|window|Nova janela flutuante|Editor de shader|AREA_TYPE_SHADER
+window|window|Nova janela flutuante|Editor de texto|
+window|window|Nova janela flutuante|Geometry Nodes|
+window|window|Nova janela flutuante|Grafo de texturas|
+window|window|Nova janela flutuante|Linha do tempo de animação|
+window|window|Nova janela flutuante|Linha do tempo|
+window|window|Nova janela flutuante|Manual|
+window|window|Nova janela flutuante|NLA|
+window|window|Nova janela flutuante|Navegador de assets|AREA_TYPE_ASSETS
+window|window|Nova janela flutuante|Nodes de multidão|
+window|window|Nova janela flutuante|Nodes de simulação|
+window|window|Nova janela flutuante|Outliner|AREA_TYPE_OUTLINER
+window|window|Nova janela flutuante|Planilha|
+window|window|Nova janela flutuante|Prateleira|
+window|window|Nova janela flutuante|Propriedades da textura|
+window|window|Nova janela flutuante|Propriedades|AREA_TYPE_PROPERTIES
+window|window|Nova janela flutuante|Prévia do sequenciador|
+window|window|Nova janela flutuante|Rotoscopia|
+window|window|Nova janela flutuante|Seletor de personagem|
+window|window|Nova janela flutuante|Sequenciador|AREA_TYPE_SEQUENCER
+window|window|Nova janela flutuante|Viewport 3D|AREA_TYPE_VIEW3D
+window|window|Nova janela flutuante|Vista 2D da textura|
+window|window|Próximo espaço de trabalho|WORKSPACE_NEXT

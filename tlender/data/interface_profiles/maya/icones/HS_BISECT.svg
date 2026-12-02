@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: bisseção (desenho próprio, tools/gen_maya_icons.py) -->
+  <polygon points="6,14 16,19 16,29 6,24" fill="#8db4d6" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/><polygon points="16,19 26,14 26,24 16,29" fill="#5b84ab" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/><polygon points="16,9 26,14 16,19 6,14" fill="#c4dbef" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="2,14 20,6 30,14 12,22" fill="#ff7a7a" stroke="#e04848" stroke-width="1" stroke-linejoin="round" opacity="0.65"/>
+  <line x1="6" y1="18" x2="26" y2="18" stroke="#e04848" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

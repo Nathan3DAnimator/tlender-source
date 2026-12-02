@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: faca (Multi-Cut) (desenho próprio, tools/gen_maya_icons.py) -->
+  <polygon points="2,24 16,17 30,24 16,31" fill="#c4dbef" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polyline points="7,24.5 16,22 24,26" fill="none" stroke="#f08a2c" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="14,19 27,3 30,5.5 17.5,21" fill="#dfe6ee" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <rect x="25.5" y="1.5" width="5" height="6" rx="1" fill="#2a2f36" stroke="#1b2430" stroke-width="0.8"/>
+</svg>

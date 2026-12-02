@@ -1,0 +1,239 @@
+#version 450
+// GPU skinning of the viewport (skin.c), passes over one set of buffers:
+//   mode 0, per vertex: the shape keys (sparse offsets times this frame's slot weights, shapekey.h), then the Armature
+//           modifier (skin.h tables: weights already divided by the vertex's total, B-Bones
+//           blending two joint matrices), into pos;
+//   mode 3, per face (smooth meshes): its normal (Newell, as mesh_face_normal), into fnrm;
+//   mode 4, per fan of smooth corners: the faces' normals weighted by the corner angles (mesh.c's corner fans), into
+//           fan_n;
+//   mode 1, per face corner: its normal (the fan's for a smooth corner, else the face's: from fnrm on smooth meshes,
+//           computed here on flat ones) and its render vertex (MeshVertex);
+//   mode 2, per edge end: a line vertex (pos + white), the selection outline and X-ray wires.
+layout(local_size_x = 64) in;
+
+layout(push_constant) uniform PC {
+    uint mode;
+    uint count;
+    uint has_fans; // the mesh has fans (modes 3 and 4 ran)
+    uint shapes;   // the shape key tables are filled (bindings 16-18)
+    uint tissue;   // Muscles & Fat this frame (bindings 19-21)
+    uint dq_row;   // Preserve Volume: mats holds dual quaternions (6 rows each) and from this row the armature space
+                   // matrices (to it, then back); 0: plain matrices
+    uint lin_row;  // ...mixed per vertex with the plain matrices: from this row the deformation matrices in the
+                   // armature's space (3 rows each), and each vertex ends with an influence whose mat is 0xffffffff
+                   // and whose wa is how much of the dual quaternion result it takes; 0: all dual quaternion
+} pc;
+
+struct Infl {
+    uint mat;  // first matrix (rows in mats[3 * mat ...]); wb > 0 blends with mat + 1 (B-Bones)
+    float wa;
+    float wb;
+};
+
+layout(std430, binding = 0) readonly buffer Rest { float rest[]; };   // 3 per vertex
+layout(std430, binding = 1) readonly buffer VStart { uint vstart[]; }; // vertex_count + 1
+layout(std430, binding = 2) readonly buffer Infls { Infl infl[]; };
+layout(std430, binding = 3) readonly buffer Mats { vec4 mats[]; };    // 3 rows per matrix
+layout(std430, binding = 4) buffer Pos { float pos[]; };              // 3 per vertex
+layout(std430, binding = 5) readonly buffer Faces { uint faces[]; };  // per face: first loop, size, first render vertex
+layout(std430, binding = 6) readonly buffer Loops { uint loops[]; };
+layout(std430, binding = 7) writeonly buffer RVerts { float rv[]; };  // 6 per face corner
+layout(std430, binding = 8) readonly buffer Edges { uint edges[]; };  // 2 per edge
+layout(std430, binding = 9) writeonly buffer Lines { float lines[]; }; // 7 per line vertex
+layout(std430, binding = 10) readonly buffer CFace { uint cface[]; }; // the face of each render vertex
+layout(std430, binding = 11) buffer FNrm { float fnrm[]; };           // 3 per face (smooth meshes)
+layout(std430, binding = 12) readonly buffer CFan { uint cfan[]; };   // per render vertex: its fan, 0xffffffff flat
+layout(std430, binding = 13) readonly buffer FanStart { uint fan_start[]; }; // fan count + 1
+layout(std430, binding = 14) readonly buffer FanCorners { uint fan_corners[]; }; // render vertices of each fan
+layout(std430, binding = 15) buffer FanN { float fan_n[]; };          // 3 per fan
+// Shape keys: per vertex its (slot, offset) entries, and the weight of each slot this frame
+struct ShapeEnt {
+    uint slot;
+    float x, y, z;
+};
+layout(std430, binding = 16) readonly buffer SkStart { uint sk_start[]; }; // vertex_count + 1
+layout(std430, binding = 17) readonly buffer SkEnts { ShapeEnt sk[]; };
+layout(std430, binding = 18) readonly buffer SkW { float sk_w[]; };
+// Muscles & Fat (rigphys.h): per vertex its region entries, and two 3 x 4 matrices per region this frame
+struct TissueEnt {
+    uint region;
+    float fat;
+    float ox, oy, oz;
+    float ax, ay, az;
+};
+layout(std430, binding = 19) readonly buffer TStart { uint t_start[]; }; // vertex_count + 1
+layout(std430, binding = 20) readonly buffer TEnts { TissueEnt tis[]; };
+layout(std430, binding = 21) readonly buffer TReg { vec4 treg[]; };      // 6 rows per region
+
+vec3 load_pos(uint v) { return vec3(pos[3 * v], pos[3 * v + 1], pos[3 * v + 2]); }
+
+// Newell's method, in mesh_face_normal's order
+vec3 face_normal(uint f) {
+    uint s = faces[3 * f], n = faces[3 * f + 1];
+    vec3 nrm = vec3(0.0);
+    vec3 c = load_pos(loops[s]);
+    for (uint j = 0u; j < n; j++) {
+        vec3 d = load_pos(loops[s + (j + 1u) % n]);
+        nrm.x += (c.y - d.y) * (c.z + d.z);
+        nrm.y += (c.z - d.z) * (c.x + d.x);
+        nrm.z += (c.x - d.x) * (c.y + d.y);
+        c = d;
+    }
+    float l = length(nrm);
+    return l > 1e-12 ? nrm / l : vec3(0.0);
+}
+
+vec3 safe_norm(vec3 v) {
+    float l = length(v);
+    return l > 1e-12 ? v / l : vec3(0.0);
+}
+
+// mesh_acos_approx (Blender's safe_acos_approx)
+float acos_approx(float x) {
+    float f = abs(x);
+    float m = f < 1.0 ? 1.0 - (1.0 - f) : 1.0;
+    float a = sqrt(1.0 - m) * (1.5707963267 + m * (-0.213300989 + m * (0.077980478 + m * -0.02164095)));
+    return x < 0.0 ? 3.14159265358979 - a : a;
+}
+
+// One influence of a dual quaternion blend (armature.c's dq_add_pivot): its scale taken at the vertex p into the
+// translation, the sign on the side of the sum.
+void dq_add(uint m, float w, vec3 p, inout vec4 sq, inout vec4 st) {
+    uint r = 6u * m;
+    vec4 q = mats[r], t = mats[r + 1u];
+    if (mats[r + 5u].x != 0.0) {
+        vec4 pp = vec4(p, 1.0);
+        vec3 d = vec3(dot(mats[r + 2u], pp), dot(mats[r + 3u], pp), dot(mats[r + 4u], pp)) - p;
+        t.x -= 0.5 * (q.y * d.x + q.z * d.y + q.w * d.z);
+        t.y += 0.5 * (q.x * d.x + q.z * d.z - q.w * d.y);
+        t.z += 0.5 * (q.x * d.y + q.w * d.x - q.y * d.z);
+        t.w += 0.5 * (q.x * d.z + q.y * d.y - q.z * d.x);
+    }
+    if (dot(q, sq) < 0.0) w = -w;
+    sq += w * q;
+    st += w * t;
+}
+
+// armature.c's dq_apply (Blender's mul_v3m3_dq without the scale: the pivot took it)
+vec3 dq_apply(vec4 q, vec4 t, vec3 r) {
+    float w = q.x, x = q.y, y = q.z, z = q.w;
+    float len2 = dot(q, q);
+    len2 = len2 > 0.0 ? 1.0 / len2 : 0.0;
+    vec3 tr = vec3(2.0 * (-t.x * x + w * t.y - t.z * z + y * t.w), 2.0 * (-t.x * y + t.y * z - x * t.w + w * t.z),
+                   2.0 * (-t.x * z + x * t.z + w * t.w - t.y * y));
+    vec3 o = vec3((w * w + x * x - y * y - z * z) * r.x + 2.0 * (x * y - w * z) * r.y + 2.0 * (x * z + w * y) * r.z,
+                  2.0 * (x * y + w * z) * r.x + (w * w + y * y - x * x - z * z) * r.y + 2.0 * (y * z - w * x) * r.z,
+                  2.0 * (x * z - w * y) * r.x + 2.0 * (y * z + w * x) * r.y + (w * w + z * z - x * x - y * y) * r.z);
+    return (o + tr) * len2;
+}
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= pc.count) return;
+    if (pc.mode == 0u) {
+        vec4 p = vec4(rest[3 * i], rest[3 * i + 1], rest[3 * i + 2], 1.0);
+        if (pc.shapes != 0u)
+            for (uint k = sk_start[i]; k < sk_start[i + 1u]; k++) {
+                ShapeEnt e = sk[k];
+                p.xyz += sk_w[e.slot] * vec3(e.x, e.y, e.z);
+            }
+        uint k0 = vstart[i], k1 = vstart[i + 1];
+        vec3 o = p.xyz;
+        if (k1 > k0 && pc.dq_row != 0u) { // Preserve Volume: dual quaternions in the armature's space
+            uint b = pc.dq_row;
+            vec3 pa = vec3(dot(mats[b], p), dot(mats[b + 1u], p), dot(mats[b + 2u], p));
+            vec4 sq = vec4(0.0), st = vec4(0.0);
+            float mixw = 1.0;      // how much of the dual quaternion result
+            vec3 lsum = vec3(0.0); // the plain matrices' result (the weights are already divided by their sum)
+            vec4 pa4 = vec4(pa, 1.0);
+            for (uint k = k0; k < k1; k++) {
+                Infl f = infl[k];
+                if (f.mat == 0xffffffffu) { // the vertex's mix (lin_row != 0)
+                    mixw = clamp(f.wa, 0.0, 1.0);
+                    continue;
+                }
+                if (f.wa != 0.0) dq_add(f.mat, f.wa, pa, sq, st);
+                if (f.wb != 0.0) dq_add(f.mat + 1u, f.wb, pa, sq, st);
+                if (pc.lin_row != 0u) {
+                    uint lr = pc.lin_row + 3u * f.mat;
+                    lsum += f.wa * vec3(dot(mats[lr], pa4), dot(mats[lr + 1u], pa4), dot(mats[lr + 2u], pa4));
+                    if (f.wb != 0.0) lsum += f.wb * vec3(dot(mats[lr + 3u], pa4), dot(mats[lr + 4u], pa4), dot(mats[lr + 5u], pa4));
+                }
+            }
+            vec3 rq = dq_apply(sq, st, pa);
+            if (pc.lin_row != 0u && mixw < 1.0) rq = lsum + (rq - lsum) * mixw;
+            vec4 r = vec4(rq, 1.0);
+            o = vec3(dot(mats[b + 3u], r), dot(mats[b + 4u], r), dot(mats[b + 5u], r));
+        } else if (k1 > k0) {
+            o = vec3(0.0);
+            for (uint k = k0; k < k1; k++) {
+                Infl f = infl[k];
+                uint r = 3u * f.mat;
+                o += f.wa * vec3(dot(mats[r], p), dot(mats[r + 1u], p), dot(mats[r + 2u], p));
+                if (f.wb != 0.0) o += f.wb * vec3(dot(mats[r + 3u], p), dot(mats[r + 4u], p), dot(mats[r + 5u], p));
+            }
+        }
+        if (pc.tissue != 0u)
+            for (uint k = t_start[i]; k < t_start[i + 1u]; k++) {
+                TissueEnt e = tis[k];
+                uint r = 6u * e.region;
+                vec4 a = vec4(e.ox, e.oy, e.oz, e.fat), b = vec4(e.ax, e.ay, e.az, 0.0);
+                o += vec3(dot(treg[r], a), dot(treg[r + 1u], a), dot(treg[r + 2u], a));
+                o += vec3(dot(treg[r + 3u], b), dot(treg[r + 4u], b), dot(treg[r + 5u], b));
+            }
+        pos[3 * i] = o.x;
+        pos[3 * i + 1] = o.y;
+        pos[3 * i + 2] = o.z;
+    } else if (pc.mode == 3u) {
+        vec3 n = face_normal(i);
+        fnrm[3 * i] = n.x;
+        fnrm[3 * i + 1] = n.y;
+        fnrm[3 * i + 2] = n.z;
+    } else if (pc.mode == 4u) {
+        vec3 sum = vec3(0.0);
+        for (uint k = fan_start[i]; k < fan_start[i + 1u]; k++) {
+            uint c = fan_corners[k], f = cface[c], s = faces[3 * f], n = faces[3 * f + 1], at = c - faces[3 * f + 2];
+            vec3 p = load_pos(loops[s + at]);
+            vec3 e1 = safe_norm(load_pos(loops[s + (at + n - 1u) % n]) - p);
+            vec3 e2 = safe_norm(load_pos(loops[s + (at + 1u) % n]) - p);
+            sum += vec3(fnrm[3 * f], fnrm[3 * f + 1], fnrm[3 * f + 2]) * acos_approx(dot(e1, e2));
+        }
+        vec3 n = safe_norm(sum);
+        fan_n[3 * i] = n.x;
+        fan_n[3 * i + 1] = n.y;
+        fan_n[3 * i + 2] = n.z;
+    } else if (pc.mode == 1u) {
+        // one face corner per invocation (neighbors write neighboring memory)
+        uint f = cface[i], s = faces[3 * f], k = i - faces[3 * f + 2];
+        vec3 nrm;
+        if (pc.has_fans != 0u) {
+            nrm = vec3(fnrm[3 * f], fnrm[3 * f + 1], fnrm[3 * f + 2]);
+            uint fan = cfan[i];
+            if (fan != 0xffffffffu) {
+                vec3 fv = vec3(fan_n[3 * fan], fan_n[3 * fan + 1], fan_n[3 * fan + 2]);
+                if (fv != vec3(0.0)) nrm = fv;
+            }
+        } else {
+            nrm = face_normal(f); // each corner recomputes its face's normal
+        }
+        vec3 p = load_pos(loops[s + k]);
+        uint o = 6u * i;
+        rv[o] = p.x;
+        rv[o + 1u] = p.y;
+        rv[o + 2u] = p.z;
+        rv[o + 3u] = nrm.x;
+        rv[o + 4u] = nrm.y;
+        rv[o + 5u] = nrm.z;
+    } else {
+        // one line vertex per invocation: an edge's end
+        vec3 p = load_pos(edges[i]);
+        uint o = 7u * i;
+        lines[o] = p.x;
+        lines[o + 1u] = p.y;
+        lines[o + 2u] = p.z;
+        lines[o + 3u] = 1.0;
+        lines[o + 4u] = 1.0;
+        lines[o + 5u] = 1.0;
+        lines[o + 6u] = 1.0;
+    }
+}

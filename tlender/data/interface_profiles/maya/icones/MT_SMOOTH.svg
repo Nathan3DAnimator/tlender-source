@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: suavizar (desenho próprio, tools/gen_maya_icons.py) -->
+  <polyline points="3,14 7,8 11,18 15,9 19,17 23,10 29,14" fill="none" stroke="#9aa3ad" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M3 24 C9 18 13 18 16 21 S24 25 29 20" fill="none" stroke="#39b8c4" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="16" y1="15" x2="16" y2="17.1" stroke="#f2f2f2" stroke-width="1.2" stroke-linecap="round"/><polygon points="16,19.5 14.56,17.1 17.44,17.1" fill="#f2f2f2"/>
+</svg>

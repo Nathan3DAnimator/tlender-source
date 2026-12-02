@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: esqueleto (desenho próprio, tools/gen_maya_icons.py) -->
+  <polygon points="8.93,27.74 16,16 5.07,24.26" fill="#7fd0f0" stroke="#1b2430" stroke-width="0.9" stroke-linejoin="round"/>
+  <polygon points="17.84,17.84 25,7 14.16,14.16" fill="#7fd0f0" stroke="#1b2430" stroke-width="0.9" stroke-linejoin="round"/>
+  <circle cx="7" cy="26" r="3.2" fill="#7fd0f0" stroke="#1b2430" stroke-width="1"/><circle cx="6.04" cy="25.04" r="1.12" fill="#f2f2f2"/>
+  <circle cx="16" cy="16" r="3.2" fill="#7fd0f0" stroke="#1b2430" stroke-width="1"/><circle cx="15.04" cy="15.04" r="1.12" fill="#f2f2f2"/>
+  <circle cx="25" cy="7" r="3.2" fill="#7fd0f0" stroke="#1b2430" stroke-width="1"/><circle cx="24.04" cy="6.04" r="1.12" fill="#f2f2f2"/>
+</svg>

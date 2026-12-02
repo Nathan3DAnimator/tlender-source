@@ -1,0 +1,266 @@
+// Maya: Q/W/E/R tools, F/A frame, S keys, Space maximizes the panel, Alt+V plays, 4-7 the shading modes, F8 the
+// component mode, Ctrl+D duplicates, P parents, Z / Shift+Z undo / redo.
+{
+  "codigo": "maya", "nome": "Maya", "versao": 1, "herda": "blender",
+  "sobre": "Q/W/E/R ferramentas, F/A enquadrar, S keyframe, Alt + mouse navega, 4–7 sombreamento.",
+  // As medidas do estilo: cantos quase retos, fonte menor e campos mais justos, botões da barra de ferramentas maiores.
+  "tema": { "preset": "MAYA", "cantos": 1, "fonte_px": 13, "espaco": [5, 3], "margem_campo": [5, 2], "icone_barra_px": 34 },
+  // Alt + botões navegam; ao selecionar com caixa ou laço, Shift alterna, Ctrl tira e Ctrl+Shift soma (como no Maya)
+  "mouse": { "base": "alt", "selecao": "maya", "direito": "marking_menu" },
+  // Os ícones: os desenhos de icones/<NOME>.svg (feitos para o Tlender, no estilo colorido do Maya) trocam os ícones
+  // do programa que têm o mesmo nome; o resto fica com os do Tlender.
+  "icones": { "pacote": "maya" },
+  // Os nomes que o programa dá às coisas, por cima da tradução: "texto do Tlender": "nome no programa".
+  // Só termos genéricos de função (nenhum nome que seja marca). A dica de cada item mostra o nome do Tlender.
+  "termos": {
+    "@sempre_em_ingles": true,
+    "Repetir o último comando": "Repeat", "Salvar incremental": "Increment and Save",
+    "Limpar todas as transformações": "Reset Transformations", "Origem para a geometria (centro da caixa)": "Center Pivot",
+    "Agrupar objetos": "Group", "Desagrupar objetos": "Ungroup", "Afetar só as origens": "Edit Pivot", "Excluir histórico": "Delete History",
+    "Excluir histórico (manter deformadores)": "Delete Non-Deformer History",
+    "Aplicar transformação": "Freeze Transformations", "Empty": "Locator", "Osso": "Joint", "Ossos": "Joints",
+    "Propriedades": "Attribute Editor", "Linha do tempo": "Time Slider", "Editor de gráficos": "Graph Editor",
+    "Inserir keyframe": "Set Key", "Modo Edição": "Component Mode", "Modo Objeto": "Object Mode",
+    "Definir pai": "Parent", "Limpar pai": "Unparent", "Unir": "Combine", "Separar": "Separate",
+    "Extrudar": "Extrude", "Mesclar": "Merge", "Faca": "Multi-Cut", "Pintura de pesos": "Paint Skin Weights",
+    "Enquadrar tudo": "Frame All", "Renderizar imagem": "Render Current Frame", "Duplicar": "Duplicate",
+    "Excluir": "Delete", "Ocultar": "Hide",
+    "Localização X": "Translate X", "Localização Y": "Translate Y", "Localização Z": "Translate Z",
+    "Rotação X": "Rotate X", "Rotação Y": "Rotate Y", "Rotação Z": "Rotate Z",
+    "Escala X": "Scale X", "Escala Y": "Scale Y", "Escala Z": "Scale Z", "Visibilidade": "Visibility",
+    "Camadas de exibição": "Display Layers", "Keyframe nos canais selecionados": "Key Selected",
+    "Atribuir material à seleção": "Assign Material To Selection", "Mostrar os nodes do material": "Graph Material",
+    "Selecionar objetos com o material": "Select Objects With Material", "Duplicar material": "Duplicate",
+    "Novo material": "Create Material", "Atribuir material novo": "Assign New Material", "Superfície padrão": "Standard Surface",
+    "Navegador de materiais": "Materials Browser"
+  },
+  // Só o que muda sobre os atalhos do perfil base: [ação, atalho, segundo atalho]. "" tira o atalho.
+  "teclas": [
+    ["TOOL_SELECT", "Q"], ["TOOL_MOVE", "W"], ["TOOL_ROTATE", "E"], ["TOOL_SCALE", "R"], ["QUICK_FAVORITES", "Shift+Q"], ["MESH_PIE", "Alt+Q"],
+    ["GRAB", ""], ["ROTATE", ""], ["SCALE", ""], ["EXTRUDE", "Ctrl+E"], ["EDGE_MENU", "Ctrl+Shift+E"],
+    ["VIEW_SELECTED", "F", "KeypadDecimal"], ["VIEW_ALL", "A", "Home"], ["MESH_FILL", "Alt+F"], ["CURVE_MAKE_SEGMENT", "Alt+F"],
+    ["SELECT_ALL", "Ctrl+A"], ["APPLY_MENU", ""], ["DESELECT_ALL", "Ctrl+Shift+A"], ["SELECT_INVERT", "Ctrl+Shift+I"], ["DUPLICATE", "Ctrl+D"],
+    ["EDIT_DUPLICATE", "Ctrl+D"], ["HIDE", "Ctrl+H"], ["UNHIDE", "Ctrl+Shift+H"], ["HIDE_UNSELECTED", "Alt+H"],
+    ["PARENT_SET", "P"], ["PARENT_CLEAR", "Shift+P"], ["COLL_NEW", ""], ["GROUP", "Ctrl+G"], ["INSERT_KEY", "S"], ["POSE_INSERT_KEY", "S"],
+    ["TL_INSERT_KEY", "S"], ["TOGGLE_EDIT", "F8", "Tab"], ["SELECT_VERTEX", "F9", "1"], ["SELECT_EDGE", "F10", "2"],
+    ["SELECT_FACE", "F11", "3"], ["RENDER_VIEW", "Ctrl+F11"], ["MESH_REDO_PANEL", "Ctrl+F9"], ["PLAY", "Alt+V"],
+    ["AREA_MAXIMIZE", ""], ["FRAME_PREV", "Alt+Comma", "LeftArrow"], ["FRAME_NEXT", "Alt+Period", "RightArrow"],
+    ["KEY_PREV", "Comma", "DownArrow"], ["KEY_NEXT", "Period", "UpArrow"], ["FRAME_START", "Shift+Alt+V", "Shift+LeftArrow"], ["NODE_ALIGN_COLUMN", "Ctrl+Shift+Alt+V"],
+    ["PIVOT_MENU", ""], ["AFFECT_ORIGINS", "Insert"], ["DELETE_HISTORY", "Shift+Alt+D"], ["HOLD_AFFECT_ORIGINS", "D"], ["ORIENT_MENU", ""], ["UNDO", "Ctrl+Z", "Z"], ["REDO", "Ctrl+Y", "Shift+Z"],
+    ["SHADING_PIE", ""], ["SHADING_WIRE_TOGGLE", ""], ["ROTO_OVERLAY", "Shift+O"], ["SHADING_WIREFRAME", "4"],
+    ["SHADING_SOLID", "5"], ["SHADING_MATERIAL", "6"], ["SHADING_RENDERED", "7"],
+    // X / V / C segurados: encaixe na grade, em vértices e em arestas enquanto a tecla está apertada (o X e o C
+    // deixam de excluir e de abrir a seleção circular; Delete continua excluindo)
+    ["HOLD_SNAP_GRID", "X", "J"], ["HOLD_SNAP_VERTEX", "V"], ["HOLD_SNAP_EDGE", "C"], ["DELETE", "Delete"], ["SELECT_CIRCLE", ""],
+    ["MESH_RIP", ""], ["CURVE_HANDLE_MENU", ""], ["MESH_TRIANGULATE", ""], ["CURVE_TILT", ""], ["TL_DELETE_KEYS", "Delete"], ["OUTLINER_DELETE", "Delete"], ["AE_DELETE", "Delete"],
+    // Ctrl+T manipulador universal, Ctrl+1 isolar a seleção, < e > encolher e crescer a seleção, Ctrl+Shift+X Multi-Cut,
+    // Alt+T marcador no Time Slider
+    ["TOOL_TRANSFORM", "Ctrl+T"], ["LOCAL_VIEW", "Ctrl+1", "KeypadDivide"], ["MESH_SELECT_LESS", "Shift+Comma", "Ctrl+KeypadSubtract"],
+    ["MESH_SELECT_MORE", "Shift+Period", "Ctrl+KeypadAdd"], ["MESH_KNIFE", "Ctrl+Shift+X", "K"], ["TL_MARKER_ADD", "Alt+T", "M"],
+    // Y última ferramenta, + e - tamanho do manipulador, Shift+W / E / R key só de translação, rotação, escala; no
+    // Graph Editor e no Dope Sheet: A enquadra tudo, F a seleção, Alt+I insere key (selecionar tudo passa a Ctrl+A)
+    ["TOOL_LAST", "Y"], ["MESH_SPLIT", ""], ["MESH_CONNECT", ""], ["GIZMO_BIGGER", "Equal", "KeypadAdd"], ["GIZMO_SMALLER", "Minus", "KeypadSubtract"],
+    ["INSERT_KEY_LOC", "Shift+W"], ["INSERT_KEY_ROT", "Shift+E"], ["INSERT_KEY_SCALE", "Shift+R"],
+    ["AE_FRAME_ALL", "A", "Home"], ["AE_FRAME_SELECTED", "F", "KeypadDecimal"], ["AE_SELECT_ALL", "Ctrl+A"], ["AE_INSERT_KEY", "Alt+I", "I"],
+    // G repete o último comando; [ e ] voltam e avançam a vista
+    ["REPEAT_LAST", "G"], ["VIEW_UNDO", "LeftBracket"], ["VIEW_REDO", "RightBracket"],
+    // F2..F6 trocam o conjunto de menus (Modeling, Rigging, Animation, FX, Rendering); renomear passa a Alt+F2 e a busca
+    // de comandos a Ctrl+F3 (F3 também ficou com os conjuntos)
+    ["MENU_SET_1", "F2"], ["MENU_SET_2", "F3"], ["MENU_SET_3", "F4"], ["MENU_SET_4", "F5"], ["MENU_SET_5", "F6"],
+    ["RENAME", "Alt+F2"], ["SEARCH_MENU", "Ctrl+F3"],
+    // Espaço: um toque maximiza o painel; segurado, abre o Hotbox (os menus em volta do mouse e as 5 zonas)
+    ["@toque_segurar:Space", "AREA_MAXIMIZE", "@hotbox"]
+  ],
+  // The tabs. Maya's main window: the Outliner on the left, the Attribute Editor (Properties) on the right, the Time
+  // Slider along the bottom.
+  // "areas" é o texto de layout do screen.h; sem "areas" a aba usa as áreas padrão do tipo.
+  // Objetos novos com os nomes do Maya (pCube1, locator1, group1); P parenteia direto ao objeto ativo, sem menu;
+  // F9 / F10 / F11 entram em vértice, aresta e face direto do Modo Objeto; clicar numa armature já posa o osso
+  "comportamentos": { "nomes_novos": "maya", "pai_direto": true, "modo_componente_direto": true, "pose_direta": true,
+    // o Outliner lista os objetos sem as linhas de coleção, com as câmeras no topo (as coleções continuam na cena)
+    "outliner_sem_colecoes": true,
+    // o auto-key só grava nos canais que já têm animação, como o Auto Key do Maya
+    "autokey_so_animados": true,
+    // as Propriedades viram o Attribute Editor: abas por nó do objeto ativo (transform, shape, inputs, material)
+    "attribute_editor": true,
+    // o Shader Editor vira o Hypershade: os materiais da cena à esquerda (criar, mostrar os nodes, atribuir pelo marking menu)
+    "hypershade": true },
+  // Os menus (MI5a): a barra de menus, os conjuntos de menus (menu sets) e o cabeçalho da vista 3D, montados sobre as
+  // ações e os menus que o programa já tem. Os nomes das ações vêm do glossário ("termos"). "@conjunto": onde entram
+  // os menus do conjunto ativo; "@modo": os menus do modo, como sempre.
+  "menus": {
+    "barra": [
+      { "nome": "File", "itens": ["FILE_NEW", "FILE_OPEN", { "menu": "@recent", "nome": "Recent Files" }, "-", "FILE_SAVE", "FILE_SAVE_AS",
+          "FILE_SAVE_INCREMENT", "-", { "itens_de": "@file_io" }, "-", "QUIT"] },
+      { "nome": "Edit", "itens": ["UNDO", "REDO", "REPEAT_LAST", "-", "COPY_OBJECTS", "PASTE_OBJECTS", "DUPLICATE", "DUPLICATE_LINKED", "DELETE",
+          "-", "DELETE_HISTORY", "DELETE_HISTORY_KEEP", "-", "GROUP", "UNGROUP", "PARENT_SET", "PARENT_CLEAR", "-", "SEARCH_MENU"] },
+      { "menu": "@add", "nome": "Create" },
+      { "menu": "@select", "nome": "Select" },
+      { "nome": "Modify", "itens": ["TOOL_MOVE", "TOOL_ROTATE", "TOOL_SCALE", "TOOL_TRANSFORM", "-",
+          { "item": "object|Aplicar|Todas as transformações", "nome": "Freeze Transformations" },
+          "CLEAR_ALL_TRANSFORMS", "ORIGIN_CENTER", "AFFECT_ORIGINS", "-", "SNAP_MENU", "PIVOT_MENU", "ORIENT_MENU", "-", "RENAME"] },
+      { "nome": "Display", "itens": ["SHADING_WIREFRAME", "SHADING_SOLID", "SHADING_MATERIAL", "SHADING_RENDERED", "-", "XRAY", "OVERLAYS_TOGGLE",
+          "-", "HIDE", "HIDE_UNSELECTED", "UNHIDE"] },
+      { "nome": "Windows", "itens": [{ "itens_de": "@window" }, "-",
+          { "nome": "Editors", "itens": ["AREA_TYPE_VIEW3D", "AREA_TYPE_OUTLINER", "AREA_TYPE_PROPERTIES", "AREA_TYPE_GRAPH", "AREA_TYPE_DOPESHEET",
+              "AREA_TYPE_SHADER", "AREA_TYPE_IMAGE", "AREA_TYPE_SEQUENCER", "AREA_TYPE_CLIP", "AREA_TYPE_ASSETS"] },
+          "-", "PREFERENCES"] },
+      "@conjunto",
+      "@help"
+    ],
+    "conjuntos": [
+      { "nome": "Modeling", "menus": [
+        { "nome": "Mesh", "itens": [{ "menu": "@add_mesh", "nome": "Polygon Primitives" }, "-", "JOIN", "MERGE_MESHES", "MESH_SEPARATE", "-",
+            "BOOL_UNION", "BOOL_DIFFERENCE", "BOOL_INTERSECT", "BOOL_SLICE", "-", "MESH_TRIANGULATE", "MESH_TRIS_TO_QUADS", "MESH_FILL"] },
+        { "nome": "Edit Mesh", "itens": ["EXTRUDE", "MESH_BEVEL", "MESH_BEVEL_VERTS", "MESH_INSET", "-", "MERGE_MENU", "MERGE_DISTANCE",
+            "MESH_DISSOLVE", "MESH_SPLIT", "MESH_RIP", "-", "EDIT_DUPLICATE", "MESH_CREASE", "MESH_SHRINK_FATTEN"] },
+        { "nome": "Mesh Tools", "itens": ["MESH_KNIFE", "MESH_LOOPCUT", "MESH_CONNECT", "TARGET_WELD", "-", "BOXCUT"] },
+        { "nome": "Mesh Display", "itens": ["MESH_NORMALS", "MESH_NORMALS_INSIDE", "MESH_NORMALS_MENU", "-", { "itens_de": "@shade" }] },
+        { "menu": "@add_curve", "nome": "Curves" },
+        { "menu": "@uv", "nome": "UV" } ] },
+      { "nome": "Rigging", "menus": [
+        { "nome": "Skeleton", "itens": [{ "itens_de": "@add_armature" }, "-", "BONE_PARENT_SET", "BONE_PARENT_CLEAR", "BONE_EXTRUDE_FORKED", "-",
+            "ARM_MIRROR_X", "ARM_SYMMETRIZE", "BONE_BBONE_SIZE"] },
+        { "nome": "Skin", "itens": ["PARENT_SET", "PARENT_CLEAR", "-", "MODE_POSE_TOGGLE", "POSE_MESH_PICK"] },
+        { "menu": "@armature", "nome": "Edit Skeleton", "modos": ["edicao"] },
+        { "menu": "@pose", "nome": "Pose", "modos": ["pose"] } ] },
+      { "nome": "Animation", "menus": [
+        { "nome": "Key", "itens": ["INSERT_KEY", "INSERT_KEY_LOC", "INSERT_KEY_ROT", "INSERT_KEY_SCALE", "DELETE_KEY", "-", "KEY_MENU", "-",
+            "POSE_INSERT_KEY", "POSE_DELETE_KEY", "POSE_KEY_MENU"] },
+        { "nome": "Playback", "itens": ["PLAY", "-", "FRAME_PREV", "FRAME_NEXT", "KEY_PREV", "KEY_NEXT", "-", "FRAME_START", "FRAME_END"] },
+        { "nome": "Pose", "itens": ["POSE_COPY", "POSE_PASTE", "POSE_PASTE_FLIPPED", "-", "POSE_BREAKDOWN", "POSE_PUSH", "POSE_RELAX", "-",
+            "POSE_CLEAR_LOCATION", "POSE_CLEAR_ROTATION", "POSE_CLEAR_SCALE"] },
+        { "nome": "Windows", "itens": ["AREA_TYPE_GRAPH", "AREA_TYPE_DOPESHEET"] } ] },
+      { "nome": "FX", "menus": [
+        { "menu": "@add_particles", "nome": "nParticles" },
+        { "menu": "@add_hair", "nome": "nHair" },
+        { "menu": "@add_field", "nome": "Fields/Solvers" },
+        { "menu": "@add_sim", "nome": "Effects" } ] },
+      { "nome": "Rendering", "menus": [
+        { "nome": "Lighting/Shading", "itens": [{ "itens_de": "@add_light" }, "-", "AREA_TYPE_SHADER", "SHADING_MATERIAL", "SHADING_RENDERED"] },
+        { "menu": "@render", "nome": "Render" } ] }
+    ],
+    "cabecalho": [
+      "@view",
+      { "nome": "Shading", "itens": ["SHADING_WIREFRAME", "SHADING_SOLID", "SHADING_MATERIAL", "SHADING_RENDERED", "-", "XRAY"] },
+      { "nome": "Show", "itens": ["OVERLAYS_TOGGLE", "-", "TOOLBAR", "SIDEBAR"] },
+      "@modo"
+    ],
+    // Os marking menus: botão direito (componentes), Shift + direito (criar / ferramentas de malha) e Ctrl + direito
+    // (seleção). Um traço rápido na direção de um item o executa sem o menu aparecer.
+    // O Hotbox (Espaço segurado): as fileiras de menus saem da barra e dos conjuntos; as 5 zonas são marking menus que
+    // abrem com o botão esquerdo apertado nelas (norte, leste, sul, oeste e o centro)
+    "hotbox": [
+      { "zona": "N", "nome": "Views", "radial": { "N": "VIEW_TOP", "S": "VIEW_FRONT", "E": "VIEW_RIGHT", "W": "VIEW_PERSP_ORTHO", "NE": "VIEW_CAMERA" },
+        "lista": ["VIEW_ALL", "VIEW_SELECTED"] },
+      { "zona": "E", "nome": "Show", "radial": { "N": "XRAY", "E": "OVERLAYS_TOGGLE", "S": "TOOLBAR", "W": "SIDEBAR" } },
+      { "zona": "S", "nome": "Panels", "radial": { "N": "AREA_TYPE_VIEW3D", "NE": "AREA_TYPE_OUTLINER", "E": "AREA_TYPE_GRAPH", "SE": "AREA_TYPE_DOPESHEET",
+          "S": "AREA_TYPE_SHADER", "SW": "AREA_TYPE_IMAGE", "W": "AREA_TYPE_PROPERTIES" } },
+      { "zona": "W", "nome": "Selection", "radial": { "W": "SELECT_VERTEX", "N": "SELECT_EDGE", "S": "SELECT_FACE", "E": "TOGGLE_EDIT" } },
+      { "zona": "C", "nome": "Shading", "radial": { "N": "SHADING_SOLID", "W": "SHADING_WIREFRAME", "E": "SHADING_MATERIAL", "S": "SHADING_RENDERED",
+          "NE": "AREA_MAXIMIZE" } }
+    ],
+    "marking": [
+      { "nome": "Object", "quando": { "botao": "direito", "mod": "", "modos": ["objeto"] },
+        "radial": { "W": "SELECT_VERTEX", "N": "SELECT_EDGE", "S": "SELECT_FACE", "E": { "menu": "@uv", "nome": "UV" },
+          "NE": { "nome": "Create", "radial": { "N": { "item": "add_mesh|Cubo", "nome": "Cube" }, "E": { "item": "add_mesh|Esfera UV", "nome": "Sphere" },
+              "S": { "item": "add_mesh|Cilindro", "nome": "Cylinder" }, "W": { "item": "add_mesh|Plano", "nome": "Plane" } },
+            "lista": [{ "item": "add_mesh|Cone", "nome": "Cone" }, { "item": "add_mesh|Toro", "nome": "Torus" }, "-", "@add"] },
+          // um material novo de um tipo, já atribuído aos selecionados (o Hypershade mostra e edita)
+          "SE": { "nome": "Atribuir material novo", "radial": {
+              "N": { "op": "material.new", "args": "type=standard assign=true", "nome": "Superfície padrão" },
+              "E": { "op": "material.new", "args": "type=lambert assign=true", "nome": "Lambert" },
+              "S": { "op": "material.new", "args": "type=blinn assign=true", "nome": "Blinn" },
+              "W": { "op": "material.new", "args": "type=phong assign=true", "nome": "Phong" } } } },
+        "lista": ["SELECT_ALL", "DESELECT_ALL", "SELECT_INVERT", "-", "HIDE", "UNHIDE", "-", "DUPLICATE", "DELETE", "-", "@object"] },
+      { "nome": "Component", "quando": { "botao": "direito", "mod": "", "modos": ["edicao"] },
+        "radial": { "W": "SELECT_VERTEX", "N": "SELECT_EDGE", "S": "SELECT_FACE", "NE": { "acao": "TOGGLE_EDIT", "nome": "Object Mode" },
+          "E": { "menu": "@uv", "nome": "UV" } },
+        "lista": ["SELECT_ALL", "DESELECT_ALL", "SELECT_INVERT", "-", "@mesh"] },
+      { "nome": "Create", "quando": { "botao": "direito", "mod": "shift", "modos": ["objeto"] },
+        "radial": { "N": { "item": "add_mesh|Cubo", "nome": "Cube" }, "E": { "item": "add_mesh|Esfera UV", "nome": "Sphere" },
+          "S": { "item": "add_mesh|Cilindro", "nome": "Cylinder" }, "W": { "item": "add_mesh|Plano", "nome": "Plane" },
+          "NE": { "item": "add_mesh|Cone", "nome": "Cone" }, "SE": { "item": "add_mesh|Toro", "nome": "Torus" } },
+        "lista": ["@add"] },
+      { "nome": "Mesh Tools", "quando": { "botao": "direito", "mod": "shift", "modos": ["edicao"] },
+        "radial": { "N": "EXTRUDE", "E": "MESH_BEVEL", "S": "MESH_KNIFE", "W": "MESH_LOOPCUT", "NE": "MESH_INSET", "SE": "MERGE_MENU",
+          "SW": "MESH_CONNECT", "NW": "TARGET_WELD" },
+        "lista": ["MESH_FILL", "MESH_SEPARATE"] },
+      { "nome": "Select", "quando": { "botao": "direito", "mod": "ctrl", "modos": ["edicao"] },
+        "radial": { "N": "MESH_SELECT_MORE", "S": "MESH_SELECT_LESS", "E": "SELECT_LINKED", "W": "SELECT_INVERT" },
+        "lista": ["MESH_SELECT_SIMILAR"] }
+    ]
+  },
+  // A Help Line: uma frase por modo, antes das dicas de mouse e teclas
+  "ajuda": { "linha": {
+    "objeto": "Clique seleciona (Shift alterna, Ctrl tira). Botão direito: marking menu; Shift + direito: criar.",
+    "edicao": "Botão direito: vértice, aresta, face. Shift + direito: ferramentas de malha; Ctrl + direito: seleção.",
+    "pose": "Clique num osso seleciona; S põe keyframe nos ossos selecionados."
+  } },
+  // As faixas da janela (fora das áreas): em cima, botões de arquivo, desfazer e render; embaixo, a Help Line.
+  "janela": {
+    // em cima: a Status Line (conjunto de menus, arquivo, máscaras de seleção, encaixe, histórico, render)
+    // e o Shelf: abas de botões (a última, Custom, é do usuário: arrastar um comando da busca para lá)
+    "topo": ["status_line",
+      { "tipo": "shelf",
+        // o desenho de cada botão (icones/<nome>.svg): MAIÚSCULAS são ícones do programa redesenhados no pacote,
+        // minúsculas são desenhos só do perfil; o nome do botão fica na dica
+        "icones": {
+          "add_mesh|Cubo": "PRIM_CUBE", "add_mesh|Esfera UV": "PRIM_UVSPHERE", "add_mesh|Cilindro": "PRIM_CYLINDER",
+          "add_mesh|Cone": "PRIM_CONE", "add_mesh|Toro": "PRIM_TORUS", "add_mesh|Plano": "PRIM_PLANE",
+          "JOIN": "poly_combine", "MESH_SEPARATE": "poly_separate", "BOOL_UNION": "bool_union", "BOOL_DIFFERENCE": "bool_difference",
+          "EXTRUDE": "TOOL_EXTRUDE", "MESH_BEVEL": "HS_BEVEL", "MESH_LOOPCUT": "HS_LOOPCUT", "MESH_KNIFE": "HS_KNIFE",
+          "MERGE_MENU": "MERGE", "TARGET_WELD": "target_weld",
+          "@add_curve": "CURVE", "CURVE_CYCLIC": "curve_cyclic", "CURVE_MAKE_SEGMENT": "curve_segment", "CURVE_HANDLE_MENU": "curve_handles",
+          "SCULPT_DRAW": "SC_DRAW", "SCULPT_CLAY_STRIPS": "SC_CLAY_STRIPS", "SCULPT_CREASE": "SC_CREASE", "SCULPT_INFLATE": "SC_INFLATE",
+          "SCULPT_PINCH": "SC_PINCH", "SCULPT_GRAB": "HAND", "SCULPT_SMOOTH": "SC_SMOOTH", "SCULPT_FLATTEN": "SC_FLATTEN", "SCULPT_MASK": "SC_MASK",
+          "@uv": "uv_menu", "AREA_TYPE_IMAGE": "EDITOR_IMAGE",
+          "@add_armature": "ARMATURE", "BONE_PARENT_SET": "bone_parent", "BONE_PARENT_CLEAR": "bone_unparent", "ARM_MIRROR_X": "MIRROR_X",
+          "ARM_SYMMETRIZE": "symmetrize", "PARENT_SET": "parent", "MODE_POSE_TOGGLE": "POSE",
+          "INSERT_KEY": "set_key", "INSERT_KEY_LOC": "key_translate", "INSERT_KEY_ROT": "key_rotate", "INSERT_KEY_SCALE": "key_scale",
+          "KEY_SELECTED": "key_selected", "DELETE_KEY": "key_delete", "PLAY": "PLAY", "AREA_TYPE_GRAPH": "EDITOR_GRAPH",
+          "AREA_TYPE_DOPESHEET": "EDITOR_DOPESHEET",
+          "RENDER_IMAGE": "RENDER", "RENDER_ANIMATION": "FILM", "RENDER_VIEW": "render_view", "@add_light": "LIGHT",
+          "AREA_TYPE_SHADER": "EDITOR_NODE", "SHADING_RENDERED": "SHADING_RENDERED",
+          "@add_particles": "PARTICLES", "@add_hair": "HAIR", "@add_field": "FORCE_FIELD", "@add_sim": "PHYSICS"
+        },
+        "abas": [
+        { "nome": "Poly Modeling", "itens": [{ "item": "add_mesh|Cubo", "nome": "Cube" }, { "item": "add_mesh|Esfera UV", "nome": "Sphere" },
+            { "item": "add_mesh|Cilindro", "nome": "Cylinder" }, { "item": "add_mesh|Cone", "nome": "Cone" }, { "item": "add_mesh|Toro", "nome": "Torus" },
+            { "item": "add_mesh|Plano", "nome": "Plane" }, "-", "JOIN", "MESH_SEPARATE", "BOOL_UNION", "BOOL_DIFFERENCE", "-", "EXTRUDE", "MESH_BEVEL",
+            "MESH_LOOPCUT", "MESH_KNIFE", "MERGE_MENU", "TARGET_WELD"] },
+        { "nome": "Curves", "itens": [{ "menu": "@add_curve", "nome": "Curves" }, "-", "CURVE_CYCLIC", "CURVE_MAKE_SEGMENT", "CURVE_HANDLE_MENU"] },
+        { "nome": "Sculpting", "itens": ["SCULPT_DRAW", "SCULPT_CLAY_STRIPS", "SCULPT_CREASE", "SCULPT_INFLATE", "SCULPT_PINCH", "SCULPT_GRAB", "SCULPT_SMOOTH",
+            "SCULPT_FLATTEN", "SCULPT_MASK"] },
+        { "nome": "UV", "itens": [{ "menu": "@uv", "nome": "UV" }, "AREA_TYPE_IMAGE"] },
+        { "nome": "Rigging", "itens": [{ "menu": "@add_armature", "nome": "Skeleton" }, "-", "BONE_PARENT_SET", "BONE_PARENT_CLEAR", "ARM_MIRROR_X",
+            "ARM_SYMMETRIZE", "-", "PARENT_SET", "MODE_POSE_TOGGLE"] },
+        { "nome": "Animation", "itens": ["INSERT_KEY", "INSERT_KEY_LOC", "INSERT_KEY_ROT", "INSERT_KEY_SCALE", "KEY_SELECTED", "DELETE_KEY", "-", "PLAY",
+            "AREA_TYPE_GRAPH", "AREA_TYPE_DOPESHEET"] },
+        { "nome": "Rendering", "itens": ["RENDER_IMAGE", "RENDER_ANIMATION", "RENDER_VIEW", "-", { "menu": "@add_light", "nome": "Lights" }, "AREA_TYPE_SHADER",
+            "SHADING_RENDERED"] },
+        { "nome": "FX", "itens": [{ "menu": "@add_particles", "nome": "nParticles" }, { "menu": "@add_hair", "nome": "nHair" },
+            { "menu": "@add_field", "nome": "Fields" }, { "menu": "@add_sim", "nome": "Effects" }] }
+      ] } ],
+    // embaixo: o Time Slider (quadros, keys em vermelho, intervalo com Shift), o Range Slider, a linha de comando (com o
+    // histórico de comandos) e a Help Line
+    "base": ["time_slider", "range_slider", "linha_comando", "ajuda"],
+    // a Tool Box: as ferramentas (e, no Modo Edição de uma malha, as de modelagem) numa faixa à esquerda, fora da vista
+    "esquerda": ["tool_box"],
+    // à direita: o Channel Box (canais dos objetos selecionados) com o Layer Editor embaixo
+    "direita": ["channel_box"],
+    "layouts": [
+    { "tipo": "LAYOUT", "nome": "Modeling", "areas": "R0.93(C0.16(OUTLINER)(C0.8(VIEW_3D)(PROPERTIES)))(TIMELINE)" },
+    { "tipo": "ANIMATION", "nome": "Animation", "areas": "R0.62(C0.16(OUTLINER)(C0.8(VIEW_3D)(PROPERTIES)))(R0.85(GRAPH_EDITOR)(TIMELINE))" },
+    { "tipo": "ANIMGRAPH", "nome": "Rigging" },
+    { "tipo": "SCULPT", "nome": "Sculpting" },
+    { "tipo": "UV", "nome": "UV Editor" },
+    { "tipo": "SHADING", "nome": "Hypershade" },
+    { "tipo": "LIGHTING", "nome": "Rendering" },
+    { "tipo": "TEXTURING", "nome": "Texturing" },
+    { "tipo": "RETOPO", "nome": "Retopology" },
+    { "tipo": "HARDSURFACE", "nome": "Hard Surface" },
+    { "tipo": "COMPOSITING", "nome": "Compositing" },
+    { "tipo": "VIDEO_EDITING", "nome": "Video Editing" }
+  ] }
+}

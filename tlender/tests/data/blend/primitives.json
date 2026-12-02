@@ -1,0 +1,1648 @@
+{
+ "blender": "5.3.0 Beta",
+ "scene": "Scene",
+ "camera": "Camera",
+ "active": "Toro",
+ "render": {
+  "engine": "CYCLES",
+  "res_x": 1280,
+  "res_y": 720,
+  "percent": 75,
+  "fps": 30.0,
+  "frame_start": 10,
+  "frame_end": 120,
+  "frame_current": 12,
+  "samples": 128
+ },
+ "world": {
+  "color": [
+   0.1,
+   0.2,
+   0.4
+  ],
+  "strength": 0.7
+ },
+ "objects": [
+  {
+   "name": "Vazio",
+   "type": "EMPTY",
+   "parent": null,
+   "matrix": [
+    1.4142138,
+    -1.4142133,
+    0.0,
+    1.0,
+    1.4142133,
+    1.4142138,
+    0.0,
+    -6.0,
+    0.0,
+    0.0,
+    2.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "name": "CameraLateral",
+   "type": "CAMERA",
+   "parent": null,
+   "matrix": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0871558,
+    -0.9961947,
+    -15.0,
+    0.0,
+    0.9961947,
+    0.0871558,
+    2.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "camera": {
+    "type": "PERSP",
+    "lens": 85.0,
+    "sensor_width": 36.0,
+    "sensor_height": 24.0,
+    "sensor_fit": "AUTO",
+    "clip_start": 0.1,
+    "clip_end": 1000.0,
+    "ortho_scale": 6.0,
+    "shift_x": 0.0,
+    "shift_y": 0.0,
+    "dof": false,
+    "focus_distance": 10.0,
+    "fstop": 2.8,
+    "focus_object": null,
+    "hfov": 0.4173635,
+    "vfov": 0.237118
+   }
+  },
+  {
+   "name": "Sol",
+   "type": "LIGHT",
+   "parent": null,
+   "matrix": [
+    0.9362934,
+    -0.1683503,
+    0.3082417,
+    0.0,
+    0.2896295,
+    0.8665341,
+    -0.4064891,
+    0.0,
+    -0.1986693,
+    0.469869,
+    0.8600894,
+    10.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "light": {
+    "type": "SUN",
+    "energy": 3.0,
+    "color": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "radius": 0.0,
+    "spot_size": 0.0,
+    "spot_blend": 0.0,
+    "size": 0.0,
+    "size_y": 0.0,
+    "shape": "",
+    "angle": 0.034907,
+    "exposure": 0.0
+   }
+  },
+  {
+   "name": "Spot",
+   "type": "LIGHT",
+   "parent": null,
+   "matrix": [
+    0.9362934,
+    -0.1683503,
+    0.3082417,
+    -4.0,
+    0.2896295,
+    0.8665341,
+    -0.4064891,
+    4.0,
+    -0.1986693,
+    0.469869,
+    0.8600894,
+    5.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "light": {
+    "type": "SPOT",
+    "energy": 1500.0,
+    "color": [
+     0.5,
+     0.7,
+     1.0
+    ],
+    "radius": 0.0,
+    "spot_size": 0.698132,
+    "spot_blend": 0.3,
+    "size": 0.0,
+    "size_y": 0.0,
+    "shape": "",
+    "angle": 0.0,
+    "exposure": 0.0
+   }
+  },
+  {
+   "name": "Area",
+   "type": "LIGHT",
+   "parent": null,
+   "matrix": [
+    0.9362934,
+    -0.1683503,
+    0.3082417,
+    4.0,
+    0.2896295,
+    0.8665341,
+    -0.4064891,
+    -4.0,
+    -0.1986693,
+    0.469869,
+    0.8600894,
+    5.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "light": {
+    "type": "AREA",
+    "energy": 300.0,
+    "color": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "radius": 0.0,
+    "spot_size": 0.0,
+    "spot_blend": 0.0,
+    "size": 2.0,
+    "size_y": 0.5,
+    "shape": "RECTANGLE",
+    "angle": 0.0,
+    "exposure": 0.0
+   }
+  },
+  {
+   "name": "Cube",
+   "type": "MESH",
+   "parent": null,
+   "matrix": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "mesh": {
+    "name": "Cube",
+    "verts": 8,
+    "faces": 6,
+    "corners": 24,
+    "tris": 12,
+    "bmin": [
+     -1.0,
+     -1.0,
+     -1.0
+    ],
+    "bmax": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "smooth_faces": 0,
+    "uv_maps": [
+     "UVMap"
+    ],
+    "first_uv": [
+     0.625,
+     0.5
+    ]
+   },
+   "materials": [
+    "Material"
+   ]
+  },
+  {
+   "name": "Light",
+   "type": "LIGHT",
+   "parent": null,
+   "matrix": [
+    -0.2908646,
+    -0.7711008,
+    0.5663932,
+    4.0762453,
+    0.9551712,
+    -0.1998834,
+    0.2183912,
+    1.0054539,
+    -0.0551891,
+    0.6045247,
+    0.7946723,
+    5.903862,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "light": {
+    "type": "POINT",
+    "energy": 800.0,
+    "color": [
+     1.0,
+     0.9,
+     0.8
+    ],
+    "radius": 0.25,
+    "spot_size": 0.0,
+    "spot_blend": 0.0,
+    "size": 0.0,
+    "size_y": 0.0,
+    "shape": "",
+    "angle": 0.0,
+    "exposure": 0.0
+   }
+  },
+  {
+   "name": "Camera",
+   "type": "CAMERA",
+   "parent": null,
+   "matrix": [
+    0.6859207,
+    -0.3240135,
+    0.6515582,
+    7.3588915,
+    0.7276763,
+    0.3054208,
+    -0.6141704,
+    -6.9257908,
+    0.0,
+    0.8953956,
+    0.4452714,
+    4.9583092,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "camera": {
+    "type": "PERSP",
+    "lens": 35.0,
+    "sensor_width": 24.0,
+    "sensor_height": 18.0,
+    "sensor_fit": "VERTICAL",
+    "clip_start": 0.5,
+    "clip_end": 250.0,
+    "ortho_scale": 7.314286,
+    "shift_x": 0.05,
+    "shift_y": 0.0,
+    "dof": true,
+    "focus_distance": 7.5,
+    "fstop": 2.8,
+    "focus_object": null,
+    "hfov": 0.8575561,
+    "vfov": 0.5033799
+   }
+  },
+  {
+   "name": "Plano",
+   "type": "MESH",
+   "parent": null,
+   "matrix": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    -1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    0.2,
+    0.6,
+    0.3,
+    1.0
+   ],
+   "mesh": {
+    "name": "PlanoMesh",
+    "verts": 4,
+    "faces": 1,
+    "corners": 4,
+    "tris": 2,
+    "bmin": [
+     -1.5,
+     -1.5,
+     0.0
+    ],
+    "bmax": [
+     1.5,
+     1.5,
+     0.0
+    ],
+    "smooth_faces": 0,
+    "uv_maps": [
+     "UVMap"
+    ],
+    "first_uv": [
+     0.0,
+     0.0
+    ]
+   },
+   "materials": []
+  },
+  {
+   "name": "Esfera",
+   "type": "MESH",
+   "parent": null,
+   "matrix": [
+    1.0,
+    0.0,
+    0.0,
+    3.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.5,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 1,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "mesh": {
+    "name": "EsferaMesh",
+    "verts": 266,
+    "faces": 288,
+    "corners": 1104,
+    "tris": 528,
+    "bmin": [
+     -0.7,
+     -0.7,
+     -0.7
+    ],
+    "bmax": [
+     0.7,
+     0.7,
+     0.7
+    ],
+    "smooth_faces": 288,
+    "uv_maps": [
+     "UVMap",
+     "UVExtra"
+    ],
+    "first_uv": [
+     0.75,
+     0.5
+    ]
+   },
+   "materials": [
+    "Vermelho"
+   ]
+  },
+  {
+   "name": "Ico",
+   "type": "MESH",
+   "parent": null,
+   "matrix": [
+    0.6517473,
+    0.2478359,
+    0.7168004,
+    -3.0,
+    -0.0469209,
+    0.9564684,
+    -0.2880392,
+    1.0,
+    -0.7569834,
+    0.1540959,
+    0.6350044,
+    0.4,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "QUATERNION",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "mesh": {
+    "name": "IcoMesh",
+    "verts": 162,
+    "faces": 320,
+    "corners": 960,
+    "tris": 320,
+    "bmin": [
+     -0.6,
+     -0.6,
+     -0.6
+    ],
+    "bmax": [
+     0.6,
+     0.6,
+     0.6
+    ],
+    "smooth_faces": 0,
+    "uv_maps": [
+     "UVMap"
+    ],
+    "first_uv": [
+     0.181819,
+     0.0
+    ]
+   },
+   "materials": []
+  },
+  {
+   "name": "Cilindro",
+   "type": "MESH",
+   "parent": null,
+   "matrix": [
+    0.4333369,
+    -0.8514029,
+    -0.2955202,
+    0.0,
+    0.7686561,
+    0.5203507,
+    -0.3720255,
+    3.0,
+    0.4705178,
+    -0.065941,
+    0.8799232,
+    0.75,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "ZYX",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "mesh": {
+    "name": "CilindroMesh",
+    "verts": 32,
+    "faces": 18,
+    "corners": 96,
+    "tris": 60,
+    "bmin": [
+     -0.5,
+     -0.5,
+     -0.75
+    ],
+    "bmax": [
+     0.5,
+     0.5,
+     0.75
+    ],
+    "smooth_faces": 0,
+    "uv_maps": [
+     "UVMap"
+    ],
+    "first_uv": [
+     1.0,
+     0.5
+    ]
+   },
+   "materials": [
+    "Vidro"
+   ]
+  },
+  {
+   "name": "Cone",
+   "type": "MESH",
+   "parent": null,
+   "matrix": [
+    0.6967067,
+    -0.5738849,
+    0.4304137,
+    0.0,
+    0.5738849,
+    0.8058923,
+    0.1455808,
+    -3.0,
+    -0.4304137,
+    0.1455808,
+    0.8908144,
+    0.5,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "AXIS_ANGLE",
+   "modifiers": 0,
+   "constraints": 1,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "mesh": {
+    "name": "ConeMesh",
+    "verts": 13,
+    "faces": 13,
+    "corners": 48,
+    "tris": 22,
+    "bmin": [
+     -1.0,
+     -1.0,
+     -1.0
+    ],
+    "bmax": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "smooth_faces": 0,
+    "uv_maps": [
+     "UVMap"
+    ],
+    "first_uv": [
+     0.25,
+     0.49
+    ]
+   },
+   "materials": []
+  },
+  {
+   "name": "Toro",
+   "type": "MESH",
+   "parent": null,
+   "matrix": [
+    0.7610212,
+    -0.323273,
+    -0.0398637,
+    3.0,
+    -0.6409993,
+    -0.3684095,
+    -0.1612374,
+    3.0,
+    -0.0998334,
+    -0.0988384,
+    0.7313777,
+    0.3,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": true,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "mesh": {
+    "name": "ToroMesh",
+    "verts": 576,
+    "faces": 576,
+    "corners": 2304,
+    "tris": 1152,
+    "bmin": [
+     -1.25,
+     -1.25,
+     -0.25
+    ],
+    "bmax": [
+     1.25,
+     1.25,
+     0.25
+    ],
+    "smooth_faces": 0,
+    "uv_maps": [
+     "UVMap"
+    ],
+    "first_uv": [
+     0.5,
+     0.5
+    ]
+   },
+   "materials": [
+    "Vidro"
+   ]
+  },
+  {
+   "name": "Macaco",
+   "type": "MESH",
+   "parent": null,
+   "matrix": [
+    1.0530992,
+    -0.5753107,
+    0.0,
+    -3.0,
+    0.5753107,
+    1.0530992,
+    0.0,
+    -3.0,
+    0.0,
+    0.0,
+    1.2,
+    1.5,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 2,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "mesh": {
+    "name": "MacacoMesh",
+    "verts": 507,
+    "faces": 500,
+    "corners": 1968,
+    "tris": 968,
+    "bmin": [
+     -1.367188,
+     -0.851562,
+     -0.984375
+    ],
+    "bmax": [
+     1.367188,
+     0.851562,
+     0.984375
+    ],
+    "smooth_faces": 0,
+    "uv_maps": [
+     "UVMap"
+    ],
+    "first_uv": [
+     0.84325,
+     0.588863
+    ]
+   },
+   "materials": []
+  },
+  {
+   "name": "Cube.001",
+   "type": "MESH",
+   "parent": null,
+   "matrix": [
+    1.0,
+    0.0,
+    0.0,
+    6.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "mesh": {
+    "name": "Cube.001",
+    "verts": 8,
+    "faces": 6,
+    "corners": 24,
+    "tris": 12,
+    "bmin": [
+     -1.0,
+     -1.0,
+     -1.0
+    ],
+    "bmax": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "smooth_faces": 0,
+    "uv_maps": [
+     "UVMap"
+    ],
+    "first_uv": [
+     0.375,
+     0.0
+    ]
+   },
+   "materials": []
+  },
+  {
+   "name": "Instancia",
+   "type": "MESH",
+   "parent": null,
+   "matrix": [
+    1.0,
+    0.0,
+    0.0,
+    -6.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "mesh": {
+    "name": "InstanciaMesh",
+    "verts": 8,
+    "faces": 6,
+    "corners": 24,
+    "tris": 12,
+    "bmin": [
+     -0.25,
+     -0.25,
+     -0.25
+    ],
+    "bmax": [
+     0.25,
+     0.25,
+     0.25
+    ],
+    "smooth_faces": 0,
+    "uv_maps": [
+     "UVMap"
+    ],
+    "first_uv": [
+     0.375,
+     0.0
+    ]
+   },
+   "materials": []
+  },
+  {
+   "name": "Instancia.001",
+   "type": "MESH",
+   "parent": null,
+   "matrix": [
+    0.9553365,
+    -0.2955202,
+    0.0,
+    -6.0,
+    0.2955202,
+    0.9553365,
+    0.0,
+    1.5,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "mesh": {
+    "name": "InstanciaMesh",
+    "verts": 8,
+    "faces": 6,
+    "corners": 24,
+    "tris": 12,
+    "bmin": [
+     -0.25,
+     -0.25,
+     -0.25
+    ],
+    "bmax": [
+     0.25,
+     0.25,
+     0.25
+    ],
+    "smooth_faces": 0,
+    "uv_maps": [
+     "UVMap"
+    ],
+    "first_uv": [
+     0.375,
+     0.0
+    ]
+   },
+   "materials": []
+  },
+  {
+   "name": "Instancia.002",
+   "type": "MESH",
+   "parent": null,
+   "matrix": [
+    0.8253356,
+    -0.5646425,
+    0.0,
+    -6.0,
+    0.5646425,
+    0.8253356,
+    0.0,
+    3.0,
+    0.0,
+    0.0,
+    1.0,
+    0.25,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "mesh": {
+    "name": "InstanciaMesh",
+    "verts": 8,
+    "faces": 6,
+    "corners": 24,
+    "tris": 12,
+    "bmin": [
+     -0.25,
+     -0.25,
+     -0.25
+    ],
+    "bmax": [
+     0.25,
+     0.25,
+     0.25
+    ],
+    "smooth_faces": 0,
+    "uv_maps": [
+     "UVMap"
+    ],
+    "first_uv": [
+     0.375,
+     0.0
+    ]
+   },
+   "materials": []
+  },
+  {
+   "name": "Pai",
+   "type": "MESH",
+   "parent": "Vazio",
+   "matrix": [
+    0.9800666,
+    -0.1897961,
+    0.0587108,
+    2.0,
+    0.1986693,
+    0.9362934,
+    -0.2896295,
+    -6.0,
+    0.0,
+    0.2955202,
+    0.9553365,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "mesh": {
+    "name": "PaiMesh",
+    "verts": 8,
+    "faces": 6,
+    "corners": 24,
+    "tris": 12,
+    "bmin": [
+     -0.3,
+     -0.3,
+     -0.3
+    ],
+    "bmax": [
+     0.3,
+     0.3,
+     0.3
+    ],
+    "smooth_faces": 0,
+    "uv_maps": [
+     "UVMap"
+    ],
+    "first_uv": [
+     0.375,
+     0.0
+    ]
+   },
+   "materials": []
+  },
+  {
+   "name": "Filho",
+   "type": "MESH",
+   "parent": "Pai",
+   "matrix": [
+    0.9800666,
+    -0.1897961,
+    0.0587108,
+    2.7447577,
+    0.1986693,
+    0.9362934,
+    -0.2896295,
+    -6.1505613,
+    0.0,
+    0.2955202,
+    0.9553365,
+    1.9553366,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "mesh": {
+    "name": "FilhoMesh",
+    "verts": 482,
+    "faces": 512,
+    "corners": 1984,
+    "tris": 960,
+    "bmin": [
+     -0.3,
+     -0.3,
+     -0.3
+    ],
+    "bmax": [
+     0.3,
+     0.3,
+     0.3
+    ],
+    "smooth_faces": 0,
+    "uv_maps": [
+     "UVMap"
+    ],
+    "first_uv": [
+     0.75,
+     0.375
+    ]
+   },
+   "materials": []
+  },
+  {
+   "name": "Neto",
+   "type": "MESH",
+   "parent": "Filho",
+   "matrix": [
+    0.9800666,
+    -0.1897961,
+    0.0587108,
+    3.3590446,
+    0.1986693,
+    0.9362934,
+    -0.2896295,
+    -6.6641884,
+    0.0,
+    0.2955202,
+    0.9553365,
+    2.2852449,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "mesh": {
+    "name": "NetoMesh",
+    "verts": 33,
+    "faces": 33,
+    "corners": 128,
+    "tris": 62,
+    "bmin": [
+     -0.2,
+     -0.2,
+     -0.25
+    ],
+    "bmax": [
+     0.2,
+     0.2,
+     0.25
+    ],
+    "smooth_faces": 0,
+    "uv_maps": [
+     "UVMap"
+    ],
+    "first_uv": [
+     0.25,
+     0.49
+    ]
+   },
+   "materials": []
+  },
+  {
+   "name": "FilhoSemInversa",
+   "type": "MESH",
+   "parent": "Pai",
+   "matrix": [
+    0.9800666,
+    -0.1897961,
+    0.0587108,
+    2.4244905,
+    0.1986693,
+    0.9362934,
+    -0.2896295,
+    -5.5773335,
+    0.0,
+    0.2955202,
+    0.9553365,
+    1.6254284,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "mesh": {
+    "name": "FilhoSemInversaMesh",
+    "verts": 8,
+    "faces": 6,
+    "corners": 24,
+    "tris": 12,
+    "bmin": [
+     -0.1,
+     -0.1,
+     -0.1
+    ],
+    "bmax": [
+     0.1,
+     0.1,
+     0.1
+    ],
+    "smooth_faces": 0,
+    "uv_maps": [
+     "UVMap"
+    ],
+    "first_uv": [
+     0.375,
+     0.0
+    ]
+   },
+   "materials": []
+  },
+  {
+   "name": "OcultoOlho",
+   "type": "MESH",
+   "parent": null,
+   "matrix": [
+    1.0,
+    0.0,
+    0.0,
+    6.0,
+    0.0,
+    1.0,
+    0.0,
+    3.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": true,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "mesh": {
+    "name": "OcultoOlhoMesh",
+    "verts": 8,
+    "faces": 6,
+    "corners": 24,
+    "tris": 12,
+    "bmin": [
+     -0.2,
+     -0.2,
+     -0.2
+    ],
+    "bmax": [
+     0.2,
+     0.2,
+     0.2
+    ],
+    "smooth_faces": 0,
+    "uv_maps": [
+     "UVMap"
+    ],
+    "first_uv": [
+     0.375,
+     0.0
+    ]
+   },
+   "materials": []
+  },
+  {
+   "name": "OcultoViewport",
+   "type": "MESH",
+   "parent": null,
+   "matrix": [
+    1.0,
+    0.0,
+    0.0,
+    6.0,
+    0.0,
+    1.0,
+    0.0,
+    -3.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": true,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "mesh": {
+    "name": "OcultoViewportMesh",
+    "verts": 8,
+    "faces": 6,
+    "corners": 24,
+    "tris": 12,
+    "bmin": [
+     -0.2,
+     -0.2,
+     -0.2
+    ],
+    "bmax": [
+     0.2,
+     0.2,
+     0.2
+    ],
+    "smooth_faces": 0,
+    "uv_maps": [
+     "UVMap"
+    ],
+    "first_uv": [
+     0.375,
+     0.0
+    ]
+   },
+   "materials": []
+  },
+  {
+   "name": "NoGrupo",
+   "type": "MESH",
+   "parent": null,
+   "matrix": [
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    6.0,
+    0.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hide": false,
+   "hide_viewport": false,
+   "selected": false,
+   "rotation_mode": "XYZ",
+   "modifiers": 0,
+   "constraints": 0,
+   "color": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "mesh": {
+    "name": "NoGrupoMesh",
+    "verts": 8,
+    "faces": 6,
+    "corners": 24,
+    "tris": 12,
+    "bmin": [
+     -0.15,
+     -0.15,
+     -0.15
+    ],
+    "bmax": [
+     0.15,
+     0.15,
+     0.15
+    ],
+    "smooth_faces": 0,
+    "uv_maps": [
+     "UVMap"
+    ],
+    "first_uv": [
+     0.375,
+     0.0
+    ]
+   },
+   "materials": []
+  }
+ ],
+ "materials": [
+  {
+   "name": "Material",
+   "diffuse_color": [
+    0.8,
+    0.8,
+    0.8,
+    1.0
+   ],
+   "principled": {
+    "Base Color": [
+     0.8,
+     0.8,
+     0.8,
+     1.0
+    ],
+    "Metallic": 0.0,
+    "Roughness": 0.5,
+    "IOR": 1.5,
+    "Alpha": 1.0,
+    "Emission Color": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "Emission Strength": 0.0,
+    "Transmission Weight": 0.0,
+    "Coat Weight": 0.0,
+    "Sheen Weight": 0.0,
+    "Subsurface Weight": 0.0
+   },
+   "nodes": 2,
+   "links": 1
+  },
+  {
+   "name": "Vermelho",
+   "diffuse_color": [
+    0.7,
+    0.2,
+    0.1,
+    1.0
+   ],
+   "principled": {
+    "Base Color": [
+     0.8,
+     0.1,
+     0.05,
+     1.0
+    ],
+    "Metallic": 0.25,
+    "Roughness": 0.35,
+    "IOR": 1.45,
+    "Alpha": 1.0,
+    "Emission Color": [
+     0.0,
+     0.2,
+     1.0,
+     1.0
+    ],
+    "Emission Strength": 2.0,
+    "Transmission Weight": 0.0,
+    "Coat Weight": 0.5,
+    "Sheen Weight": 0.0,
+    "Subsurface Weight": 0.0
+   },
+   "nodes": 2,
+   "links": 1
+  },
+  {
+   "name": "Vidro",
+   "diffuse_color": [
+    0.8,
+    0.8,
+    0.8,
+    1.0
+   ],
+   "principled": {
+    "Base Color": [
+     0.9,
+     1.0,
+     0.95,
+     1.0
+    ],
+    "Metallic": 0.0,
+    "Roughness": 0.05,
+    "IOR": 1.5,
+    "Alpha": 0.9,
+    "Emission Color": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "Emission Strength": 0.0,
+    "Transmission Weight": 1.0,
+    "Coat Weight": 0.0,
+    "Sheen Weight": 0.0,
+    "Subsurface Weight": 0.0
+   },
+   "nodes": 3,
+   "links": 2
+  }
+ ]
+}

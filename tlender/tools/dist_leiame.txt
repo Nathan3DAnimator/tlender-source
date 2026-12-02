@@ -1,0 +1,22 @@
+
+Rodar: tlender.exe (ou arraste um arquivo .tlend para ele).
+
+Requisitos
+- Windows 10/11 64 bits.
+- GPU com driver Vulkan 1.2 (o vulkan-1.dll vem com o driver).
+- Render na GPU: ray tracing por hardware (VK_KHR_ray_query, por exemplo RTX). Sem isso o render usa a CPU.
+- Denoiser OIDN: usa CUDA numa GPU NVIDIA e a CPU nas outras.
+
+Idioma (Português, English, Español): Editar > Preferências > Interface > Tradução.
+Motores de render (aba Render): Ray Tracing e Render X (mais rápido em luz indireta).
+Arquivos do Blender: Arquivo > Importar / Exportar > Importadores/Exportadores especiais > Blender (.blend).
+  Importa de qualquer versão (testado do 4.0 ao 5.3) e exporta para Blender 4.0, 4.2, 4.5, 5.0, 5.1 ou 5.3.
+Formatos de troca: Arquivo > Importar / Exportar > Importadores/Exportadores padrão >
+  FBX, glTF 2.0 (.glb/.gltf), USD (.usd/.usda/.usdc/.usdz), Alembic (.abc), Wavefront (.obj), Stanford PLY e STL.
+Modelagem hard surface: aba Hard Surface (ferramentas, modificadores, booleanos, merge), curvas e shape keys.
+Preferências e autossalvamento ficam em %APPDATA%\Tlender.
+O runtime do Visual C++ (vcruntime140, msvcp140) está junto, então não precisa instalar o redistributable.
+Se o programa travar, um relatório (Tlender_crash_<data>.txt + .dmp, e a cena salva ao lado quando der) fica na pasta
+  crashes ao lado do tlender.exe. Ajuda > Reportar um bug (ou o besouro na barra de status) grava texto e imagens na
+  pasta bugReport. Mande esses arquivos junto ao reportar um problema (os endereços das funções no relatório são
+  traduzidos do nosso lado).

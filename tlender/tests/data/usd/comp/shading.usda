@@ -1,0 +1,139 @@
+#usda 1.0
+(
+    defaultPrim = "Root"
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "Root" (
+    prepend apiSchemas = ["MaterialBindingAPI"]
+)
+{
+    rel material:binding = </Root/Looks/Textured>
+
+    def Mesh "Inherits"
+    {
+        int[] faceVertexCounts = [4]
+        int[] faceVertexIndices = [0, 1, 2, 3]
+        point3f[] points = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]
+        texCoord2f[] primvars:st = [(0, 0), (1, 0), (1, 1), (0, 1)] (
+            interpolation = "faceVarying"
+        )
+    }
+
+    def Mesh "Full" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        double3 xformOp:translate = (2, 0, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate"]
+        int[] faceVertexCounts = [4]
+        int[] faceVertexIndices = [0, 1, 2, 3]
+        point3f[] points = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]
+        rel material:binding = </Root/Looks/Plain>
+        rel material:binding:full = </Root/Looks/Interface>
+    }
+
+    def Scope "Looks"
+    {
+        def Material "Textured"
+        {
+            token outputs:surface.connect = </Root/Looks/Textured/PBR.outputs:surface>
+
+            def Shader "PBR"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor.connect = </Root/Looks/Textured/Tex.outputs:rgb>
+                float inputs:roughness.connect = </Root/Looks/Textured/Data.outputs:g>
+                float inputs:metallic.connect = </Root/Looks/Textured/Data.outputs:b>
+                float inputs:opacity.connect = </Root/Looks/Textured/Tex.outputs:a>
+                float inputs:opacityThreshold = 0.5
+                normal3f inputs:normal.connect = </Root/Looks/Textured/Normal.outputs:rgb>
+                color3f inputs:emissiveColor.connect = </Root/Looks/Textured/Tex.outputs:rgb>
+                float inputs:clearcoat = 0.3
+                float inputs:clearcoatRoughness = 0.2
+                float inputs:ior = 1.33
+                token outputs:surface
+            }
+
+            def Shader "Reader"
+            {
+                uniform token info:id = "UsdPrimvarReader_float2"
+                token inputs:varname = "st"
+                float2 outputs:result
+            }
+
+            def Shader "Transform"
+            {
+                uniform token info:id = "UsdTransform2d"
+                float2 inputs:in.connect = </Root/Looks/Textured/Reader.outputs:result>
+                float inputs:rotation = 45
+                float2 inputs:scale = (2, 3)
+                float2 inputs:translation = (0.25, 0.5)
+                float2 outputs:result
+            }
+
+            def Shader "Tex"
+            {
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @checker.png@
+                float2 inputs:st.connect = </Root/Looks/Textured/Transform.outputs:result>
+                token inputs:wrapS = "mirror"
+                token inputs:wrapT = "mirror"
+                token inputs:sourceColorSpace = "sRGB"
+                float3 outputs:rgb
+                float outputs:a
+            }
+
+            def Shader "Data"
+            {
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @./checker.png@
+                float2 inputs:st.connect = </Root/Looks/Textured/Reader.outputs:result>
+                token inputs:wrapS = "clamp"
+                token inputs:sourceColorSpace = "raw"
+                float outputs:g
+                float outputs:b
+            }
+
+            def Shader "Normal"
+            {
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @checker.png@
+                float2 inputs:st.connect = </Root/Looks/Textured/Reader.outputs:result>
+                float4 inputs:scale = (2, 2, 2, 1)
+                float4 inputs:bias = (-1, -1, -1, 0)
+                token inputs:sourceColorSpace = "raw"
+                float3 outputs:rgb
+            }
+        }
+
+        def Material "Plain"
+        {
+            token outputs:surface.connect = </Root/Looks/Plain/S.outputs:surface>
+
+            def Shader "S"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (1, 1, 0)
+                token outputs:surface
+            }
+        }
+
+        def Material "Interface"
+        {
+            color3f inputs:tint = (0.3, 0.6, 0.2)
+            float inputs:rough = 0.8
+            token outputs:surface.connect = </Root/Looks/Interface/S.outputs:surface>
+
+            def Shader "S"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor.connect = </Root/Looks/Interface.inputs:tint>
+                float inputs:roughness.connect = </Root/Looks/Interface.inputs:rough>
+                float inputs:metallic = 0.5
+                token outputs:surface
+            }
+        }
+    }
+}

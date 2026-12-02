@@ -1,0 +1,1540 @@
+{
+"blender": "5.1.2",
+"file": "compose.usda",
+"stage": {
+"upAxis": "Z",
+"metersPerUnit": 1.0,
+"startTimeCode": 0.0,
+"endTimeCode": 0.0,
+"timeCodesPerSecond": 24.0,
+"framesPerSecond": 24.0,
+"defaultPrim": "Scene"
+},
+"prims": [
+{
+"path": "/Scene",
+"type": "Xform",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Scene/Ref1",
+"type": "Xform",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"xformOp:rotateXYZ": {
+"type": "float3",
+"variability": "VariabilityVarying",
+"value": [
+0.0,
+0.0,
+45.0
+]
+},
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+5.0,
+0.0,
+0.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+5.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+5.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Scene/Ref1/Geo",
+"type": "Mesh",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"MaterialBindingAPI"
+],
+"attrs": {
+"faceVertexCounts": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+3
+]
+},
+"faceVertexIndices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+0,
+1,
+2
+]
+},
+"points": {
+"type": "point3f[]",
+"variability": "VariabilityVarying",
+"value": [
+[
+0.0,
+0.0,
+0.0
+],
+[
+1.0,
+0.0,
+0.0
+],
+[
+0.0,
+1.0,
+0.0
+]
+]
+}
+},
+"rels": {
+"material:binding": [
+"/Scene/Ref1/Mat"
+]
+},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+5.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false,
+"material": "/Scene/Ref1/Mat"
+},
+{
+"path": "/Scene/Ref1/Mat",
+"type": "Material",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"outputs:surface": {
+"type": "token",
+"variability": "VariabilityVarying",
+"connect": [
+"/Scene/Ref1/Mat/S.outputs:surface"
+],
+"value": null
+}
+},
+"rels": {}
+},
+{
+"path": "/Scene/Ref1/Mat/S",
+"type": "Shader",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"NodeDefAPI"
+],
+"attrs": {
+"info:id": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "UsdPreviewSurface"
+},
+"inputs:diffuseColor": {
+"type": "color3f",
+"variability": "VariabilityVarying",
+"value": [
+0.0,
+1.0,
+0.0
+]
+}
+},
+"rels": {}
+},
+{
+"path": "/Scene/FromSub",
+"type": "Xform",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+1.0,
+1.0,
+1.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+1.0,
+1.0,
+1.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+1.0,
+1.0,
+1.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Scene/FromSub/ShapeSub",
+"type": "Sphere",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"radius": {
+"type": "double",
+"variability": "VariabilityVarying",
+"value": 0.5
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+1.0,
+1.0,
+1.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Scene/Ref2",
+"type": "Xform",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"MaterialBindingAPI"
+],
+"attrs": {
+"faceVertexCounts": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+3
+]
+},
+"faceVertexIndices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+0,
+1,
+2
+]
+},
+"points": {
+"type": "point3f[]",
+"variability": "VariabilityVarying",
+"value": [
+[
+0.0,
+0.0,
+0.0
+],
+[
+1.0,
+0.0,
+0.0
+],
+[
+0.0,
+1.0,
+0.0
+]
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Scene/Payloaded",
+"type": "Xform",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+0.0,
+5.0,
+0.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+5.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+5.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Scene/Payloaded/Geo",
+"type": "Mesh",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"MaterialBindingAPI"
+],
+"attrs": {
+"faceVertexCounts": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+3
+]
+},
+"faceVertexIndices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+0,
+1,
+2
+]
+},
+"points": {
+"type": "point3f[]",
+"variability": "VariabilityVarying",
+"value": [
+[
+0.0,
+0.0,
+0.0
+],
+[
+1.0,
+0.0,
+0.0
+],
+[
+0.0,
+1.0,
+0.0
+]
+]
+}
+},
+"rels": {
+"material:binding": [
+"/Scene/Payloaded/Mat"
+]
+},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+5.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false,
+"material": "/Scene/Payloaded/Mat"
+},
+{
+"path": "/Scene/Payloaded/Mat",
+"type": "Material",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"outputs:surface": {
+"type": "token",
+"variability": "VariabilityVarying",
+"connect": [
+"/Scene/Payloaded/Mat/S.outputs:surface"
+],
+"value": null
+}
+},
+"rels": {}
+},
+{
+"path": "/Scene/Payloaded/Mat/S",
+"type": "Shader",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"NodeDefAPI"
+],
+"attrs": {
+"info:id": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "UsdPreviewSurface"
+},
+"inputs:diffuseColor": {
+"type": "color3f",
+"variability": "VariabilityVarying",
+"value": [
+0.0,
+1.0,
+0.0
+]
+}
+},
+"rels": {}
+},
+{
+"path": "/Scene/Variants",
+"type": "Xform",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Scene/Variants/ShapeVar",
+"type": "Cube",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"size": {
+"type": "double",
+"variability": "VariabilityVarying",
+"value": 4.0
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Scene/Inherited",
+"type": "Xform",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"xformOp:scale": {
+"type": "float3",
+"variability": "VariabilityVarying",
+"value": [
+2.0,
+2.0,
+2.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:scale"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+2.0,
+0.0,
+0.0,
+0.0,
+0.0,
+2.0,
+0.0,
+0.0,
+0.0,
+0.0,
+2.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+2.0,
+0.0,
+0.0,
+0.0,
+0.0,
+2.0,
+0.0,
+0.0,
+0.0,
+0.0,
+2.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Scene/Inherited/ShapeInherited",
+"type": "Cube",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+2.0,
+0.0,
+0.0,
+0.0,
+0.0,
+2.0,
+0.0,
+0.0,
+0.0,
+0.0,
+2.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Scene/Internal",
+"type": "Xform",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"xformOp:rotateXYZ": {
+"type": "float3",
+"variability": "VariabilityVarying",
+"value": [
+0.0,
+0.0,
+45.0
+]
+},
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+0.0,
+0.0,
+9.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+9.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+9.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Scene/Internal/Geo",
+"type": "Mesh",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"MaterialBindingAPI"
+],
+"attrs": {
+"faceVertexCounts": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+3
+]
+},
+"faceVertexIndices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+0,
+1,
+2
+]
+},
+"points": {
+"type": "point3f[]",
+"variability": "VariabilityVarying",
+"value": [
+[
+0.0,
+0.0,
+0.0
+],
+[
+1.0,
+0.0,
+0.0
+],
+[
+0.0,
+1.0,
+0.0
+]
+]
+}
+},
+"rels": {
+"material:binding": [
+"/Scene/Internal/Mat"
+]
+},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+9.0,
+1.0
+]
+},
+"resetXformStack": false,
+"material": "/Scene/Internal/Mat"
+},
+{
+"path": "/Scene/Internal/Mat",
+"type": "Material",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"outputs:surface": {
+"type": "token",
+"variability": "VariabilityVarying",
+"connect": [
+"/Scene/Internal/Mat/S.outputs:surface"
+],
+"value": null
+}
+},
+"rels": {}
+},
+{
+"path": "/Scene/Internal/Mat/S",
+"type": "Shader",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"NodeDefAPI"
+],
+"attrs": {
+"info:id": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "UsdPreviewSurface"
+},
+"inputs:diffuseColor": {
+"type": "color3f",
+"variability": "VariabilityVarying",
+"value": [
+0.0,
+1.0,
+0.0
+]
+}
+},
+"rels": {}
+},
+{
+"path": "/Scene/Off",
+"type": "Xform",
+"specifier": "SpecifierDef",
+"active": false,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Scene/Hidden",
+"type": "Xform",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"visibility": {
+"type": "token",
+"variability": "VariabilityVarying",
+"value": "invisible"
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Scene/Hidden/ShapeHidden",
+"type": "Cube",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Scene/Guide",
+"type": "Xform",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"purpose": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "guide"
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Scene/Guide/ShapeGuide",
+"type": "Cube",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Scene/OnlyOver",
+"type": "",
+"specifier": "SpecifierOver",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {},
+"rels": {}
+},
+{
+"path": "/Scene/OnlyOver/ShapeOver",
+"type": "Cube",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/_Common",
+"type": "",
+"specifier": "SpecifierClass",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"xformOp:scale": {
+"type": "float3",
+"variability": "VariabilityVarying",
+"value": [
+2.0,
+2.0,
+2.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:scale"
+]
+}
+},
+"rels": {}
+}
+]
+}

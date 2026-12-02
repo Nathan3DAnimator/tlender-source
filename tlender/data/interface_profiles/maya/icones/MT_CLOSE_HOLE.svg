@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: fechar furo (desenho próprio, tools/gen_maya_icons.py) -->
+  <polygon points="2,20 16,12 30,20 16,28" fill="#c4dbef" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="9,20 16,16 23,20 16,24" fill="#f5c842" stroke="#f08a2c" stroke-width="1.4" stroke-linejoin="round"/>
+  <polygon points="19,17 19,27.8 21.88,25.1 23.86,29.15 25.66,28.34 23.77,24.47 27.1,24.47" fill="#f2f2f2" stroke="#1b2430" stroke-width="1.1" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: extrudar (desenho próprio, tools/gen_maya_icons.py) -->
+  <polygon points="6,14.5 16,19.5 16,28.5 6,23.5" fill="#8db4d6" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="16,19.5 26,14.5 26,23.5 16,28.5" fill="#5b84ab" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="16,1.5 26,6.5 16,11.5 6,6.5" fill="#f5c842" stroke="#c99a1a" stroke-width="0.8" stroke-linejoin="round"/>
+  <line x1="6" y1="10.5" x2="6" y2="14.5" stroke="#c99a1a" stroke-width="1" stroke-linecap="round"/>
+  <line x1="26" y1="10.5" x2="26" y2="14.5" stroke="#c99a1a" stroke-width="1" stroke-linecap="round"/>
+  <line x1="16" y1="15.5" x2="16" y2="19.5" stroke="#c99a1a" stroke-width="1" stroke-linecap="round"/>
+  <line x1="16" y1="12" x2="16" y2="5.5" stroke="#f08a2c" stroke-width="2" stroke-linecap="round"/><polygon points="16,1.5 18.4,5.5 13.6,5.5" fill="#f08a2c"/>
+</svg>

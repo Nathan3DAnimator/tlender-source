@@ -1,0 +1,45 @@
+version 4 2
+use_compositing 1
+nodes 10
+node CompositorNodeRLayers Render Layers
+node CompositorNodeGlare Glare
+in Image 1 1 1 1
+node CompositorNodeColorBalance Color Balance
+in Fac 1
+in Image 1 1 1 1
+node CompositorNodeBlur Blur
+in Image 1 1 1 1
+in Size 1
+node CompositorNodeCurveRGB RGB Curves
+in Fac 0.8
+in Image 1 1 1 1
+in Black Level 0 0 0 1
+in White Level 1 1 1 1
+node CompositorNodeMath Math
+in Value 0.5
+in Value_001 0.25
+in Value_002 0.5
+node CompositorNodeDefocus Defocus
+in Image 1 1 1 1
+in Z 1
+node CompositorNodeViewer Viewer
+in Image 0 0 0 1
+in Alpha 1
+node CompositorNodeLensdist Lens Distortion
+in Image 1 1 1 1
+in Distortion 0
+in Dispersion 0
+node CompositorNodeComposite Composite
+in Image 0 0 0 1
+in Alpha 1
+links 10
+link Render Layers Image Glare Image
+link Glare Image Color Balance Image
+link Color Balance Image Blur Image
+link Blur Image Defocus Image
+link Render Layers Alpha Math Value
+link Math Value Defocus Z
+link Defocus Image Composite Image
+link Color Balance Image RGB Curves Image
+link RGB Curves Image Lens Distortion Image
+link Lens Distortion Image Viewer Image

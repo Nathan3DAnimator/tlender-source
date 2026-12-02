@@ -1,0 +1,92 @@
+#version 460
+// The occlusion and thickness rays of the mesh maps (meshmaps_gpu.c): per sample of the bake (a point on the high
+// poly), the same directions as the CPU (meshmaps.c eval_sample): a Hammersley set rotated per pixel, cosine-weighted
+// around the high normal, rays i = sub, sub + aa^2... of the pixel's ao_rays.
+//   in (12 floats): hit point, shading normal, geometric normal, rotation r1 r2, sub (-1: no sample)
+//   out (8 floats): AO rays, visible rays, bent normal (xyz), thickness rays, thickness sum, 0
+#extension GL_EXT_ray_query : require
+layout(local_size_x = 64) in;
+
+layout(push_constant) uniform PC {
+    uint count;
+    uint nrays;
+    uint aa2;
+    uint flags; // 1: AO and bent normal, 2: thickness
+    float ao_dist;
+    float thick_dist;
+    float eps;
+    uint first; // the chunk's first sample
+} pc;
+
+layout(binding = 0) uniform accelerationStructureEXT tlas;
+layout(std430, binding = 1) readonly buffer In { float rin[]; };
+layout(std430, binding = 2) writeonly buffer Out { float rout[]; };
+
+float radical_inverse(uint i) { return float(bitfieldReverse(i)) * 2.3283064365386963e-10; }
+
+vec3 cosine_dir(vec3 n, float u1, float u2) {
+    float s = n.z >= 0.0 ? 1.0 : -1.0;
+    float a = -1.0 / (s + n.z), bb = n.x * n.y * a;
+    vec3 t = vec3(1.0 + s * n.x * n.x * a, s * bb, -s * n.x), b = vec3(bb, s + n.y * n.y * a, -n.y);
+    float r = sqrt(u1), phi = 6.28318530718 * u2;
+    float x = r * cos(phi), y = r * sin(phi), z = sqrt(max(0.0, 1.0 - u1));
+    return t * x + b * y + n * z;
+}
+
+void main() {
+    if (gl_GlobalInvocationID.x >= pc.count) return;
+    uint i = pc.first + gl_GlobalInvocationID.x;
+    uint b = i * 12u;
+    int sub = int(rin[b + 11u]);
+    float ao_rays = 0.0, ao_vis = 0.0, th_rays = 0.0, th_sum = 0.0;
+    vec3 bent = vec3(0.0);
+    if (sub >= 0) {
+        vec3 hp = vec3(rin[b], rin[b + 1u], rin[b + 2u]);
+        vec3 hn = vec3(rin[b + 3u], rin[b + 4u], rin[b + 5u]);
+        vec3 hng = vec3(rin[b + 6u], rin[b + 7u], rin[b + 8u]);
+        float r1 = rin[b + 9u], r2 = rin[b + 10u];
+        vec3 ofs = hng * pc.eps;
+        for (uint k = uint(sub); k < pc.nrays; k += pc.aa2) {
+            float u1 = float(k) / float(pc.nrays) + r1, u2 = radical_inverse(k) + r2;
+            u1 -= floor(u1);
+            u2 -= floor(u2);
+            if ((pc.flags & 1u) != 0u) {
+                vec3 d = cosine_dir(hn, u1, u2);
+                ao_rays += 1.0;
+                bool occ = dot(d, hng) <= 0.0;
+                if (!occ) {
+                    rayQueryEXT rq;
+                    rayQueryInitializeEXT(rq, tlas, gl_RayFlagsTerminateOnFirstHitEXT | gl_RayFlagsOpaqueEXT, 0xFF,
+                                          hp + ofs, 0.0, d, pc.ao_dist);
+                    while (rayQueryProceedEXT(rq)) {}
+                    occ = rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT;
+                }
+                if (!occ) {
+                    ao_vis += 1.0;
+                    bent += d;
+                }
+            }
+            if ((pc.flags & 2u) != 0u) {
+                vec3 d = cosine_dir(-hn, u1, u2);
+                if (dot(d, hng) >= 0.0) continue;
+                float tt = pc.thick_dist;
+                rayQueryEXT rq;
+                rayQueryInitializeEXT(rq, tlas, gl_RayFlagsOpaqueEXT, 0xFF, hp - ofs, 0.0, d, pc.thick_dist);
+                while (rayQueryProceedEXT(rq)) {}
+                if (rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT)
+                    tt = rayQueryGetIntersectionTEXT(rq, true);
+                th_rays += 1.0;
+                th_sum += tt / pc.thick_dist;
+            }
+        }
+    }
+    uint o = i * 8u;
+    rout[o] = ao_rays;
+    rout[o + 1u] = ao_vis;
+    rout[o + 2u] = bent.x;
+    rout[o + 3u] = bent.y;
+    rout[o + 4u] = bent.z;
+    rout[o + 5u] = th_rays;
+    rout[o + 6u] = th_sum;
+    rout[o + 7u] = 0.0;
+}

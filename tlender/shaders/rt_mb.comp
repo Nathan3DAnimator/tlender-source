@@ -1,0 +1,141 @@
+#version 460
+// Real-time engine: motion blur of the viewport (rt_vol.c), on the TSR's output (its history stays sharp: rt_vol.c copies
+// it back after the post pass). The velocity of every pixel comes from the engine's motion vectors (moving and deforming
+// objects, rt_shade.comp) over one frame of the animation, times the shutter; the camera's own motion only when the view
+// is the scene camera (navigating the viewport doesn't smear it). Then McGuire et al.'s reconstruction filter ("A
+// Reconstruction Filter for Plausible Motion Blur", 2012): the largest velocity of 16 px tiles and their neighbors, and
+// samples along it weighted by depth (foreground over background) and by each sample's own velocity. A final render
+// samples the shutter instead (rt_engine.c: the scene at each sample's time).
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+#include "rt_common.glsl"
+
+layout(set = 0, binding = B_GBZ, r32f) uniform readonly image2D g_gbz;
+layout(set = 0, binding = B_MOTION, rgba32f) uniform readonly image2D g_motion;
+layout(set = 0, binding = B_TSR, rgba16f) uniform writeonly image2D g_out;
+layout(set = 1, binding = 12, rgba16f) uniform readonly image2D g_msrc;
+layout(set = 1, binding = 13, rgba16f) uniform image2D g_mtile;
+layout(set = 1, binding = 14, rgba16f) uniform image2D g_mtile2;
+layout(set = 1, binding = 15, rgba16f) uniform image2D g_mvel;
+
+#define M_VEL 0
+#define M_TILE 1
+#define M_NEIGHBOR 2
+#define M_GATHER 3
+#define TILE 16
+
+// PC.a: mode, velocity update (1 write, 0 keep, 2 clear), samples, camera motion counts; PC.b.x: velocity scale (the
+// shutter over the animation frames since the last image), b.y: largest blur (output pixels)
+vec2 vel_at(ivec2 q, ivec2 osz) { // output pixel -> its velocity (output pixels)
+    ivec2 p = clamp(ivec2((vec2(q) + 0.5) * vec2(F.res.xy) / vec2(osz)), ivec2(0), F.res.xy - 1);
+    return imageLoad(g_mvel, p).xy;
+}
+
+float soft_depth(float a, float b) { return clamp(1.0 - (a - b) / max(0.02 * min(a, b), 1e-3), 0.0, 1.0); }
+float cone(float x, float v) { return clamp(1.0 - x / max(v, 0.5), 0.0, 1.0); }
+float cylinder(float x, float v) { return 1.0 - smoothstep(0.95 * v, 1.05 * v + 0.01, x); }
+
+void main() {
+    int mode = PC.a.x;
+    ivec2 osz = F.res.zw;
+    if (mode == M_VEL) { // at the internal resolution
+        ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+        if (any(greaterThanEqual(px, F.res.xy))) return;
+        if (PC.a.y == 0) return; // kept (the animation didn't advance: the last frame's blur holds)
+        vec2 v = vec2(0.0);
+        if (PC.a.y == 1) {
+            vec4 m = imageLoad(g_motion, px);
+            vec2 motion = m.w > 0.0 ? m.xy : vec2(0.0);
+            if (PC.a.w == 0) { // the objects' motion only: take out the camera's
+                float z = imageLoad(g_gbz, px).x;
+                vec2 cam;
+                if (z > 1e29) {
+                    vec3 o, d;
+                    rt_camera_ray(vec2(px) + 0.5, o, d);
+                    vec3 far = F.cam_pos.xyz + normalize(d) * 1e6;
+                    vec4 cc = F.vp_nj * vec4(far, 1.0), pc = F.prev_vp_nj * vec4(far, 1.0);
+                    cam = cc.w > 1e-6 && pc.w > 1e-6 ? cc.xy / cc.w * 0.5 - pc.xy / pc.w * 0.5 : vec2(0.0);
+                } else {
+                    vec3 P = rt_world_pos(px, z);
+                    vec3 pp = rt_prev_pixel(P);
+                    cam = (vec2(px) + 0.5) / vec2(F.res.xy) - pp.xy / vec2(F.res.xy);
+                }
+                motion -= cam;
+            }
+            v = motion * vec2(osz) * PC.b.x;
+            float l = length(v);
+            if (l > PC.b.y) v *= PC.b.y / l;
+        }
+        imageStore(g_mvel, px, vec4(v, 0.0, 0.0));
+        return;
+    }
+    if (mode == M_TILE) {
+        ivec2 t = ivec2(gl_GlobalInvocationID.xy);
+        ivec2 nt = (osz + TILE - 1) / TILE;
+        if (any(greaterThanEqual(t, nt))) return;
+        vec2 best = vec2(0.0);
+        float bl = 0.0;
+        for (int y = 0; y < TILE; y += 2)
+            for (int x = 0; x < TILE; x += 2) {
+                vec2 v = vel_at(min(t * TILE + ivec2(x, y), osz - 1), osz);
+                float l = dot(v, v);
+                if (l > bl) {
+                    bl = l;
+                    best = v;
+                }
+            }
+        imageStore(g_mtile, t, vec4(best, sqrt(bl), 0.0));
+        return;
+    }
+    if (mode == M_NEIGHBOR) {
+        ivec2 t = ivec2(gl_GlobalInvocationID.xy);
+        ivec2 nt = (osz + TILE - 1) / TILE;
+        if (any(greaterThanEqual(t, nt))) return;
+        vec4 best = vec4(0.0);
+        int rr = int(ceil(PC.b.y / float(TILE)));
+        for (int y = -rr; y <= rr; y++)
+            for (int x = -rr; x <= rr; x++) {
+                vec4 v = imageLoad(g_mtile, clamp(t + ivec2(x, y), ivec2(0), nt - 1));
+                if (v.z > best.z) best = v;
+            }
+        imageStore(g_mtile2, t, best);
+        return;
+    }
+    // M_GATHER (output resolution)
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(q, osz))) return;
+    vec4 c0 = imageLoad(g_msrc, q);
+    vec4 tv = imageLoad(g_mtile2, q / TILE);
+    if (tv.z < 0.5) {
+        imageStore(g_out, q, c0);
+        return;
+    }
+    ivec2 pin = clamp(ivec2((vec2(q) + 0.5) * vec2(F.res.xy) / vec2(osz)), ivec2(0), F.res.xy - 1);
+    float z0 = imageLoad(g_gbz, pin).x;
+    vec2 v0 = imageLoad(g_mvel, pin).xy;
+    float l0 = length(v0);
+    float w0 = 1.0 / max(l0, 0.5);
+    vec3 sum = c0.rgb * w0;
+    float wsum = w0;
+    int n = max(PC.a.z, 2);
+    float jit = fract(52.9829189 * fract(0.06711056 * float(q.x) + 0.00583715 * float(q.y)) + float(F.frame.x) * 0.618034);
+    vec2 V = tv.xy;
+    for (int i = 0; i < 128; i++) {
+        if (i >= n) break;
+        float t = (float(i) + jit) / float(n) - 0.5;
+        vec2 off = V * t;
+        float dist = length(off);
+        ivec2 p = clamp(q + ivec2(round(off)), ivec2(0), osz - 1);
+        ivec2 pi = clamp(ivec2((vec2(p) + 0.5) * vec2(F.res.xy) / vec2(osz)), ivec2(0), F.res.xy - 1);
+        float zs = imageLoad(g_gbz, pi).x;
+        vec2 vs = imageLoad(g_mvel, pi).xy;
+        float ls = length(vs);
+        float fg = soft_depth(zs, z0), bg = soft_depth(z0, zs);
+        float w = fg * cone(dist, ls) + bg * cone(dist, l0) + cylinder(dist, ls) * cylinder(dist, l0) * 2.0;
+        sum += imageLoad(g_msrc, p).rgb * w;
+        wsum += w;
+    }
+    imageStore(g_out, q, vec4(sum / max(wsum, 1e-12), c0.a));
+}

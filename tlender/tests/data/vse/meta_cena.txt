@@ -1,0 +1,8 @@
+blender 5.3.0 Beta
+META MetaStrip ch=1 start=1 final=1-50
+  COLOR Azul ch=1 start=1 final=1-31 color=0.100,0.200,0.900
+  COLOR Verde ch=2 start=20 final=20-50 color=0.100,0.800,0.200
+  CROSS Cruzar ch=3 start=20 final=20-31 in1=Azul in2=Verde
+  TEXT Titulo ch=4 start=1 final=1-41 text=Meta de teste
+SCENE CenaCam ch=6 start=61 final=61-121 scene=Scene camera=CamLateral input=CAMERA
+SCENE CenaSeq ch=7 start=61 final=61-121 scene=Scene camera=- input=SEQUENCER

@@ -1,0 +1,200 @@
+secao ui_rig.c | Botão
+secao ui_rig.c | Ossos do botão
+secao ui_rig.c | Biblioteca de poses
+secao ui_rig.c | Travas de transformação
+secao ui_rig.c | Ferramentas de pose
+secao ui_rig.c | Coleções de ossos
+secao ui_rig.c | Exibição na viewport
+secao ui_rig.c | Forma customizada
+secao ui_rig.c | Ossos pais e pesos
+secao ui_rig.c | Cadeia
+secao ui_rig.c | Faixa do alvo
+secao ui_rig.c | Faixa do dono
+secao ui_rig.c | Coleções de ossos
+secao ui_rig.c | Animação
+secao ui_rig.c | Inserir keyframe
+secao ui_rig.c | Onion skin (fantasmas)
+secao ui_rig.c | Caminhos de movimento
+secao ui_rig.c | Cinemática inversa
+secao ui_rig_props.c | Drivers
+secao ui_rig_props.c | Propriedades
+secao ui_rig_props.c | Influência das restrições
+secao ui_rig_props.c | Shape keys
+secao ui_rig_props.c | Variáveis
+secao ui_rig_props.c | Alvo 2
+secao ui_rig_props.c | Curva
+secao ui_anim.c | Easing (Robert Penner)
+secao ui_anim.c | Dinâmicas
+secao ui_anim.c | Interpolação
+secao ui_anim.c | Tipo de alça
+secao ui_anim.c | Tipo de keyframe
+secao ui_anim.c | Easing
+secao ui_anim.c | Extrapolação
+secao ui_anim.c | Reprodução
+secao ui_anim.c | Áudio
+secao ui_anim.c | Intervalo de prévia
+secao ui_anim.c | Exibição
+secao ui_anim.c | Auto-keying
+secao ui_anim.c | Novo conjunto
+secao ui_anim.c | Keyframes selecionados
+secao ui_anim.c | Marcador
+secao ui_anim.c | Keyframes
+secao ui_anim.c | F-curve
+secao ui_anim.c | Keyframe ativo
+secao ui_anim.c | Keyframes
+secao ui_anim.c | Curvas
+secao ui_anim.c | Ruído (tremor de câmera)
+secao ui_nla.c | Influência
+secao ui_nla.c | Clipe de estúdio
+secao ui_autorig.c | Meta-rigs (auto-rig)
+secao ui_autorig.c | Mecânico
+secao ui_autorig.c | Rig gerado
+secao ui_autorig.c | Auto-rig
+secao ui_autorig.c | Snap
+secao ui_autorig.c | Seleção
+secao ui_autorig.c | Módulo do rig
+secao ui_autorig.c | Coleções de ossos
+secao ui_bbone.c | Forma em repouso
+secao ui_bbone.c | Alças
+secao ui_bbone.c | Bendy Bones
+secao ui_bonesim.c | Copiar a física
+secao ui_bonesim.c | Camadas
+secao ui_bonesim.c | Solucionador (armature)
+secao ui_rigpanel.c | Coleções de ossos
+secao ui_rigpanel.c | IK / FK e propriedades
+secao ui_mirror.c | Simetria
+secao ui_mirror.c | Espelhar animação
+secao ui_mirror.c | Ossos
+secao ui_mirror.c | Resultado
+secao ui_mirror.c | Tempo
+secao ui_pick.c | Ossos
+secao ui_pick.c | Modo Pose
+secao ui_pick.c | Seleção pela malha
+secao ui_pick.c | Seleção pela malha
+secao ui_face.c | Guias do rosto (meta-rig)
+secao ui_face.c | Pesos e shape keys (rig gerado)
+secao ui_face.c | Corretiva
+secao ui_face.c | Rosto
+secao ui_channel_box.c | Camadas de exibição
+atalho RENDER_ANIMATION | 0 | Ctrl+F12 |  | Renderizar animação
+atalho AREA_TYPE_GRAPH | 0 | Shift+F6 |  | Área: Editor de gráficos
+atalho AREA_TYPE_DOPESHEET | 0 | Shift+F12 |  | Área: Dope Sheet / Linha do tempo
+atalho PLAY | 0 | Space |  | Reproduzir / pausar
+atalho FRAME_PREV | 0 | LeftArrow |  | Quadro anterior
+atalho FRAME_NEXT | 0 | RightArrow |  | Próximo quadro
+atalho FRAME_START | 0 | Shift+LeftArrow |  | Ir para o início
+atalho FRAME_END | 0 | Shift+RightArrow |  | Ir para o fim
+atalho KEY_NEXT | 0 | UpArrow |  | Próximo keyframe
+atalho KEY_PREV | 0 | DownArrow |  | Keyframe anterior
+atalho MODE_POSE_TOGGLE | 1 | Ctrl+Tab |  | Roda de modos
+atalho VIEW_RIGHT | 1 | Keypad3 |  | Vista: direita
+atalho VIEW_ORBIT_RIGHT | 1 | Keypad6 |  | Orbitar para a direita
+atalho INSERT_KEY_LOC | 2 |  |  | Inserir keyframe: só localização
+atalho INSERT_KEY_ROT | 2 |  |  | Inserir keyframe: só rotação
+atalho INSERT_KEY_SCALE | 2 |  |  | Inserir keyframe: só escala
+atalho KEY_SELECTED | 2 |  |  | Keyframe nos canais selecionados
+atalho INSERT_KEY | 2 | I |  | Inserir keyframe
+atalho DELETE_KEY | 2 | Alt+I |  | Remover keyframe
+atalho KEY_MENU | 2 | K |  | Menu Inserir keyframe
+atalho PARENT_SET | 2 | Ctrl+P |  | Definir pai
+atalho PARENT_CLEAR | 2 | Alt+P |  | Limpar pai
+atalho ORIGIN_CENTER | 2 |  |  | Origem para a geometria (centro da caixa)
+atalho AFFECT_ORIGINS | 2 |  |  | Afetar só as origens
+atalho HOLD_AFFECT_ORIGINS | 1 |  |  | Segurar: afetar só as origens
+atalho BONE_PARENT_SET | 17 | Ctrl+P |  | Definir osso pai
+atalho BONE_PARENT_CLEAR | 17 | Alt+P |  | Limpar osso pai
+atalho BONE_EXTRUDE_FORKED | 17 | Shift+E |  | Extrudar espelhado (bifurcado)
+atalho ARM_MIRROR_X | 17 |  |  | Armature: espelho X
+atalho ARM_SYMMETRIZE | 17 |  |  | Armature: simetrizar
+atalho BONE_BBONE_SIZE | 17 | Ctrl+Alt+S |  | Tamanho do B-Bone
+atalho POSE_INSERT_KEY | 4 | I |  | Pose: inserir keyframe
+atalho POSE_DELETE_KEY | 4 | Alt+I |  | Pose: remover keyframe
+atalho POSE_KEY_MENU | 4 | K |  | Pose: menu Inserir keyframe
+atalho POSE_COPY | 4 | Ctrl+C |  | Pose: copiar pose
+atalho POSE_PASTE | 4 | Ctrl+V |  | Pose: colar pose
+atalho POSE_PASTE_FLIPPED | 4 | Ctrl+Shift+V |  | Pose: colar pose espelhada
+atalho POSE_BREAKDOWN | 4 | Shift+E |  | Pose: breakdown (entre keys)
+atalho POSE_PUSH | 4 | Ctrl+E |  | Pose: empurrar (exagerar)
+atalho POSE_RELAX | 4 | Alt+E |  | Pose: relaxar (suavizar)
+atalho POSE_SELECT_MIRROR | 4 | Ctrl+Shift+M |  | Pose: selecionar espelho
+atalho POSE_HIDE | 4 | H |  | Pose: ocultar ossos
+atalho POSE_HIDE_OTHERS | 4 | Shift+H |  | Pose: ocultar não selecionados
+atalho POSE_UNHIDE | 4 | Alt+H |  | Pose: reexibir ossos
+atalho POSE_MIRROR_X | 4 |  |  | Pose: espelho X
+atalho POSE_MESH_PICK | 4 | Alt+M |  | Pose: alternar seleção pela malha
+atalho POSE_BBONE_SIZE | 4 | Ctrl+Alt+S |  | Pose: tamanho do B-Bone
+atalho POSE_CLEAR_LOCATION | 4 | Alt+G |  | Pose: limpar localização
+atalho POSE_CLEAR_ROTATION | 4 | Alt+R |  | Pose: limpar rotação
+atalho POSE_CLEAR_SCALE | 4 | Alt+S |  | Pose: limpar escala
+atalho TL_DELETE_KEYS | 6 | X | Delete | Linha do tempo: excluir keyframes
+atalho TL_SELECT_ALL | 6 | A |  | Linha do tempo: selecionar tudo
+atalho TL_DESELECT_ALL | 6 | Alt+A |  | Linha do tempo: desmarcar tudo
+atalho TL_INSERT_KEY | 6 | I |  | Linha do tempo: inserir keyframe
+atalho TL_DELETE_KEY | 6 | Alt+I |  | Linha do tempo: remover keyframe
+atalho TL_MARKER_ADD | 6 | M |  | Linha do tempo: adicionar marcador
+atalho ATL_NUDGE_LEFT | 6 | Alt+LeftArrow |  | Animação: empurrar keys para trás
+atalho ATL_NUDGE_RIGHT | 6 | Alt+RightArrow |  | Animação: empurrar keys para frente
+atalho ATL_INBETWEEN_ADD | 6 | Ctrl+Alt+RightArrow |  | Animação: inserir intervalo
+atalho ATL_INBETWEEN_REMOVE | 6 | Ctrl+Alt+LeftArrow |  | Animação: remover intervalo
+atalho ATL_SMART_KEY | 6 | Shift+I |  | Animação: smart key
+atalho UVE_FRAME_ALL | 8 | Home |  | UV: enquadrar tudo
+atalho UVE_FRAME_SELECTED | 8 | KeypadDecimal |  | UV: enquadrar seleção
+atalho IME_FRAME_ALL | 12 | Home |  | Imagem: enquadrar tudo
+atalho AE_SIDEBAR | 9 | N |  | Graph Editor: painel lateral
+atalho AE_SELECT_ALL | 9 | A |  | Animação: selecionar tudo
+atalho AE_DESELECT_ALL | 9 | Alt+A |  | Animação: desmarcar tudo
+atalho AE_SELECT_INVERT | 9 | Ctrl+I |  | Animação: inverter seleção
+atalho AE_DELETE | 9 | X | Delete | Animação: excluir keyframes
+atalho AE_GRAB | 9 | G |  | Animação: mover keyframes
+atalho AE_SCALE | 9 | S |  | Animação: escalar keyframes
+atalho AE_ROTATE | 9 | R |  | Animação: girar keyframes e alças
+atalho AE_DUPLICATE | 9 | Shift+D |  | Animação: duplicar keyframes
+atalho AE_COPY | 9 | Ctrl+C |  | Animação: copiar keyframes
+atalho AE_PASTE | 9 | Ctrl+V |  | Animação: colar keyframes
+atalho AE_PASTE_FLIPPED | 9 | Ctrl+Shift+V |  | Animação: colar espelhado
+atalho AE_MIRROR | 9 | M |  | Animação: espelhar no quadro atual
+atalho AE_INTERP_MENU | 9 | T |  | Animação: menu interpolação
+atalho AE_HANDLE_MENU | 9 | V |  | Animação: menu tipo de alça
+atalho AE_KEYTYPE_MENU | 9 | R |  | Animação: menu tipo de keyframe
+atalho AE_EASING_MENU | 9 | Ctrl+E |  | Animação: menu easing
+atalho AE_EXTRAP_MENU | 9 | Shift+E |  | Animação: menu extrapolação
+atalho AE_SNAP | 9 | Shift+S |  | Animação: encaixar no quadro
+atalho AE_INSERT_KEY | 9 | I |  | Animação: inserir keyframe
+atalho AE_FRAME_ALL | 9 | Home |  | Animação: enquadrar tudo
+atalho AE_FRAME_SELECTED | 9 | KeypadDecimal |  | Animação: enquadrar seleção
+atalho AE_SMOOTH | 9 | Alt+O |  | Animação: suavizar keyframes
+atalho AE_CLEAN | 9 | Ctrl+X |  | Animação: limpar canais
+atalho AE_SELECT_LEFT | 9 | LeftBracket |  | Animação: selecionar antes do quadro atual
+atalho AE_SELECT_RIGHT | 9 | RightBracket |  | Animação: selecionar depois do quadro atual
+atalho AE_TOGGLE_SECONDS | 9 | Ctrl+T |  | Animação: mostrar segundos
+atalho AE_HIDE | 9 | H |  | Gráficos: ocultar curvas selecionadas
+atalho AE_HIDE_UNSELECTED | 9 | Shift+H |  | Gráficos: ocultar curvas não selecionadas
+atalho AE_REVEAL | 9 | Alt+H |  | Gráficos: mostrar curvas ocultas
+atalho AGE_ADD | 10 | Shift+A |  | AnimGraph: adicionar node
+atalho AGE_DELETE | 10 | X | Delete | AnimGraph: excluir
+atalho AGE_DUPLICATE | 10 | Shift+D |  | AnimGraph: duplicar
+atalho AGE_COPY | 10 | Ctrl+C |  | AnimGraph: copiar nodes
+atalho AGE_PASTE | 10 | Ctrl+V |  | AnimGraph: colar nodes
+atalho AGE_SELECT_ALL | 10 | A |  | AnimGraph: selecionar tudo
+atalho AGE_FRAME_ALL | 10 | Home |  | AnimGraph: enquadrar tudo
+atalho AGE_ENTER | 10 | Tab |  | AnimGraph: entrar ou sair da máquina de estados
+atalho NODE_FRAME_ALL | 13 | Home |  | Nodes: enquadrar tudo
+atalho NODE_FRAME_SELECTED | 13 | KeypadDecimal |  | Nodes: enquadrar seleção
+atalho PKR_DELETE | 15 | X | Delete | Seletor: excluir botões
+atalho PKR_SELECT_ALL | 15 | A |  | Seletor: selecionar todos os botões
+atalho PKR_DESELECT_ALL | 15 | Alt+A |  | Seletor: desmarcar os botões
+atalho PKR_DUPLICATE | 15 | Shift+D |  | Seletor: duplicar botões
+atalho PKR_MIRROR | 15 | Ctrl+M |  | Seletor: espelhar botões (L/R)
+atalho SEQ_FRAME_ALL | 23 | Home |  | Sequenciador: enquadrar tudo
+atalho SEQ_FRAME_SELECTED | 23 | KeypadDecimal |  | Sequenciador: enquadrar as selecionadas
+atalho SEQ_INSERT_KEY | 23 | I |  | Sequenciador: keyframe do volume
+atalho CLIP_FRAME_ALL | 24 | Home |  | Clipe: enquadrar o clipe
+atalho CLIP_FRAME_SELECTED | 24 | KeypadDecimal |  | Clipe: enquadrar os selecionados
+atalho ROTO_KEY_SHAPE | 25 | I |  | Rotoscopia: keyframe da forma
+atalho ROTO_KEY_POINTS | 25 | Shift+I |  | Rotoscopia: keyframe dos pontos selecionados
+atalho ROTO_KEY_CLEAR | 25 | Alt+I |  | Rotoscopia: apagar o keyframe
+atalho ROTO_FRAME_ALL | 25 | Home |  | Rotoscopia: enquadrar o clipe
+atalho ROTO_FRAME_SELECTED | 25 | KeypadDecimal |  | Rotoscopia: enquadrar a seleção
+atalho SHADING_WIREFRAME | 1 |  |  | Sombreamento: aramado
+operador anim.keyframe_insert | 2 | Inserir keyframe
+operador anim.keyframe_delete | 2 | Excluir keyframe

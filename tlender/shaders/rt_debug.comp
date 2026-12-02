@@ -1,0 +1,162 @@
+#version 460
+// Real-time engine: the view modes of the Rendered viewport (rt_engine.c, RT_VIEW_*: Unreal's view modes for this
+// engine). After the post pass, at the output resolution, from the frame's internal buffers: the clusters, triangles and
+// LOD levels of the visibility (Nanite), the world-space radiance cache at the visible point (Lumen), how many lights
+// reach each point (light complexity), the light each pixel's reservoir chose (MegaLights), what the virtual textures
+// served, and how many times the raster shaded each pixel (overdraw). Display colors, written over the image.
+#extension GL_GOOGLE_include_directive : require
+#include "rt_common.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = B_VIS, r32ui) uniform readonly uimage2D g_vis;
+layout(set = 0, binding = B_GBN, rgba16f) uniform readonly image2D g_gbn;
+layout(set = 0, binding = B_GBZ, r32f) uniform readonly image2D g_gbz;
+layout(set = 0, binding = B_EMIT, rgba16f) uniform readonly image2D g_emit;
+layout(set = 0, binding = B_ALBD, rgba16f) uniform readonly image2D g_albd;
+layout(set = 0, binding = B_RESV, rgba32f) uniform readonly image2D g_resv;
+layout(set = 0, binding = B_OVER, r32ui) uniform readonly uimage2D g_over;
+layout(set = 0, binding = B_OUT_LDR, rgba8) uniform writeonly image2D g_ldr;
+layout(std430, set = 0, binding = B_CLUSTERS) readonly buffer Clusters { uint g_clusters[]; };
+layout(std430, set = 0, binding = B_LOD) readonly buffer Lod { float g_lod[]; };
+layout(std430, set = 0, binding = B_KFLOATS) readonly buffer KFloats { float g_kfloats[]; };
+layout(std430, set = 0, binding = B_RCACHE) buffer RCache { uint g_rc[]; };
+
+#define KERNEL_GLSL
+#include "kernel/kernel_types.h"
+#include "rt_cache.glsl"
+
+uint hash(uint x) {
+    x ^= x >> 16;
+    x *= 0x7feb352du;
+    x ^= x >> 15;
+    x *= 0x846ca68bu;
+    x ^= x >> 16;
+    return x;
+}
+
+vec3 hash_color(uint x) {
+    uint h = hash(x + 0x9e3779b9u);
+    return vec3(float(h & 255u), float((h >> 8) & 255u), float((h >> 16) & 255u)) / 255.0 * 0.75 + 0.2;
+}
+
+// A heat ramp: black, blue, cyan, green, yellow, red, white (t 0..1).
+vec3 heat(float t) {
+    t = clamp(t, 0.0, 1.0) * 6.0;
+    vec3 c[7] = vec3[7](vec3(0.02), vec3(0.05, 0.1, 0.8), vec3(0.0, 0.7, 0.9), vec3(0.1, 0.85, 0.2), vec3(1.0, 0.9, 0.1),
+                        vec3(1.0, 0.15, 0.05), vec3(1.0));
+    int i = min(int(t), 5);
+    return mix(c[i], c[i + 1], t - float(i));
+}
+
+uint cluster_of(uint tri) { // over the clusters in triangle order (the last float of each LOD record, rt_scene.c)
+    uint lo = 0u, hi = uint(max(F.view.z, 1)) - 1u;
+    while (lo < hi) {
+        uint mid = (lo + hi + 1u) / 2u;
+        if (g_clusters[floatBitsToUint(g_lod[mid * 12u + 11u]) * 8u + 6u] <= tri) lo = mid;
+        else hi = mid - 1u;
+    }
+    return floatBitsToUint(g_lod[lo * 12u + 11u]);
+}
+
+float kdf(int field) { return g_kfloats[KD_OFFSET + field]; }
+int kdi(int field) { return floatBitsToInt(g_kfloats[KD_OFFSET + field]); }
+
+// Lamps whose unshadowed light at P (normal N) is a real share of the light there (2% of the sum at least).
+int light_count(vec3 P, vec3 N) {
+    int off = kdi(KD_LIGHT_OFFSET), n = F.lights2.x;
+    float e[64];
+    float sum = 0.0;
+    int m = min(n, 64);
+    for (int i = 0; i < m; i++) {
+        int b = off + i * KL_SIZE;
+        int type = floatBitsToInt(g_kfloats[b + KL_TYPE]);
+        vec3 s = vec3(g_kfloats[b + KL_STRENGTH], g_kfloats[b + KL_STRENGTH + 1], g_kfloats[b + KL_STRENGTH + 2]);
+        float lum = rt_luma(max(s, vec3(0.0)));
+        float v = 0.0;
+        if (lum > 0.0) {
+            if (type == KLIGHT_SUN) {
+                vec3 dir = vec3(g_kfloats[b + KL_DIR], g_kfloats[b + KL_DIR + 1], g_kfloats[b + KL_DIR + 2]);
+                v = lum * max(dot(N, -dir), 0.0) * 4.0;
+            } else {
+                vec3 lp = vec3(g_kfloats[b + KL_POS], g_kfloats[b + KL_POS + 1], g_kfloats[b + KL_POS + 2]);
+                vec3 L = lp - P;
+                float d2 = max(dot(L, L), 1e-4);
+                L *= inversesqrt(d2);
+                float cosn = max(dot(N, L), 0.0);
+                if (type == KLIGHT_AREA) {
+                    vec3 dir = vec3(g_kfloats[b + KL_DIR], g_kfloats[b + KL_DIR + 1], g_kfloats[b + KL_DIR + 2]);
+                    v = lum * g_kfloats[b + KL_AREA] * cosn * max(dot(-L, dir), 0.0) / d2;
+                } else {
+                    v = lum * cosn / d2;
+                    if (type == KLIGHT_SPOT) {
+                        vec3 dir = vec3(g_kfloats[b + KL_DIR], g_kfloats[b + KL_DIR + 1], g_kfloats[b + KL_DIR + 2]);
+                        if (dot(-L, dir) < g_kfloats[b + KL_COS_HALF]) v = 0.0;
+                    }
+                }
+            }
+        }
+        e[i] = v;
+        sum += v;
+    }
+    int count = 0;
+    for (int i = 0; i < m; i++) count += e[i] > 0.02 * sum && e[i] > 0.0 ? 1 : 0;
+    return count + max(n - 64, 0);
+}
+
+vec3 srgb(vec3 c) {
+    c = clamp(c, vec3(0.0), vec3(1.0));
+    return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, greaterThan(c, vec3(0.0031308)));
+}
+
+void main() {
+    ivec2 q = ivec2(gl_GlobalInvocationID.xy);
+    if (q.x >= F.res.z || q.y >= F.res.w) return;
+    ivec2 p = clamp(ivec2((vec2(q) + 0.5) * vec2(F.res.xy) / vec2(F.res.zw)), ivec2(0), F.res.xy - 1);
+    int mode = F.view.x;
+    uint vis = imageLoad(g_vis, p).x;
+    float z = imageLoad(g_gbz, p).x;
+    vec4 gn = imageLoad(g_gbn, p);
+    bool sky = z > 1e29 || gn.w < -0.5;
+    vec3 N = normalize(gn.xyz + vec3(1e-7));
+    vec3 o, d;
+    rt_camera_ray(vec2(p) + 0.5, o, d);
+    float shade = sky ? 1.0 : 0.45 + 0.55 * abs(dot(N, normalize(d))); // the shape stays readable
+    vec3 c = vec3(0.04);
+    if (mode == RT_VIEW_NANITE_CLUSTERS || mode == RT_VIEW_NANITE_TRIANGLES || mode == RT_VIEW_NANITE_LEVELS) {
+        if (vis != 0u) {
+            uint tri = vis - 1u;
+            if (mode == RT_VIEW_NANITE_TRIANGLES) c = hash_color(tri) * shade;
+            else {
+                uint cl = cluster_of(tri);
+                if (mode == RT_VIEW_NANITE_CLUSTERS) c = hash_color(cl) * shade;
+                else c = heat(g_lod[cl * 12u + 10u] / 8.0 + 1.0 / 6.0) * shade; // leaves blue, each level warmer
+            }
+        }
+    } else if (mode == RT_VIEW_LUMEN) {
+        if (!sky) { // the radiance cache's light at the visible point, on a white surface (magenta: no cell yet)
+            vec3 P = rt_world_pos(p, z);
+            vec3 ind;
+            vec4 e = rtc_lookup(P, N, rtc_cell_size(P), ind);
+            c = e.w < 0.0 ? vec3(0.4, 0.0, 0.4) : (e.xyz + ind) * 0.31830988;
+            c = c / (1.0 + rt_luma(c)); // a soft tonemap, independent of the scene's view
+        }
+    } else if (mode == RT_VIEW_LIGHT_COMPLEXITY) {
+        if (!sky) c = heat(float(light_count(rt_world_pos(p, z), N)) / 16.0) * (0.75 + 0.25 * shade);
+    } else if (mode == RT_VIEW_MEGALIGHTS) {
+        if (!sky) {
+            int li = floatBitsToInt(imageLoad(g_resv, p).x);
+            c = (F.frame.y & RTF_MEGALIGHTS) == 0 ? vec3(0.25) * shade : li < 0 ? vec3(0.02) : hash_color(uint(li)) * shade;
+        }
+    } else if (mode == RT_VIEW_VT) {
+        if (!sky) {
+            uint s = uint(imageLoad(g_emit, p).a + 0.5);
+            vec3 a = imageLoad(g_albd, p).rgb;
+            float l = 0.35 + 0.65 * clamp(rt_luma(a) * 2.0, 0.0, 1.0);
+            c = (s == 0u ? vec3(0.5) : s == 1u ? vec3(0.15, 0.85, 0.25) : s == 2u ? vec3(0.95, 0.2, 0.1) : vec3(1.0, 0.8, 0.1)) * l * shade;
+        }
+    } else if (mode == RT_VIEW_OVERDRAW) {
+        uint n = imageLoad(g_over, p).x;
+        c = heat(float(n) / 8.0);
+    }
+    imageStore(g_ldr, q, vec4(srgb(c), 1.0));
+}

@@ -1,0 +1,29 @@
+// Source Filmmaker: Q/W/E/R, F frames the selection, F2 / F3 the Motion Editor (Dope Sheet) and the Graph Editor,
+// Space plays, the right button flies.
+{
+  "codigo": "sfm", "nome": "Source Filmmaker", "versao": 1, "herda": "blender",
+  "sobre": "Q/W/E/R ferramentas, F2/F3 editores de animação, botão direito + W/A/S/D voa.",
+  "tema": { "preset": "SFM" },
+  "mouse": { "base": "voo" },
+  // Só o que muda sobre os atalhos do perfil base: [ação, atalho, segundo atalho]. "" tira o atalho.
+  "teclas": [
+    ["TOOL_SELECT", "Q"], ["TOOL_MOVE", "W"], ["TOOL_ROTATE", "E"], ["TOOL_SCALE", "R"], ["QUICK_FAVORITES", "Shift+Q"], ["MESH_PIE", "Alt+Q"],
+    ["GRAB", ""], ["ROTATE", ""], ["SCALE", ""], ["EXTRUDE", "Ctrl+E"], ["EDGE_MENU", "Ctrl+Shift+E"],
+    ["VIEW_SELECTED", "F", "KeypadDecimal"], ["MESH_FILL", "Alt+F"], ["CURVE_MAKE_SEGMENT", "Alt+F"], ["AREA_TYPE_DOPESHEET", "F2", "Shift+F12"],
+    ["AREA_TYPE_GRAPH", "F3", "Shift+F6"], ["RENAME", "Ctrl+F2"], ["SEARCH_MENU", "Ctrl+F3"], ["REDO", "Ctrl+Y", "Ctrl+Shift+Z"]
+  ],
+  // Source Filmmaker: the viewport above, the Animation Set Editor (Outliner) on the left and the Element Viewer
+  // (Properties) on the right, the timeline below (the Motion Editor: a Dope Sheet).
+  // "areas" é o texto de layout do screen.h; sem "areas" a aba usa as áreas padrão do tipo.
+  "janela": { "layouts": [
+    { "tipo": "ANIMATION", "nome": "Motion Editor", "areas": "R0.6(C0.18(OUTLINER)(C0.78(VIEW_3D)(PROPERTIES)))(R0.82(DOPESHEET_EDITOR)(TIMELINE))" },
+    { "tipo": "ANIMATION", "nome": "Graph Editor", "areas": "R0.6(C0.18(OUTLINER)(C0.78(VIEW_3D)(PROPERTIES)))(R0.82(GRAPH_EDITOR)(TIMELINE))" },
+    { "tipo": "VIDEO_EDITING", "nome": "Clip Editor" },
+    { "tipo": "LAYOUT", "nome": "Layout" },
+    { "tipo": "LIGHTING", "nome": "Lighting" },
+    { "tipo": "SHADING", "nome": "Shading" },
+    { "tipo": "ANIMGRAPH", "nome": "AnimGraph" },
+    { "tipo": "SCULPT", "nome": "Sculpting" },
+    { "tipo": "COMPOSITING", "nome": "Compositing" }
+  ] }
+}

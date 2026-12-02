@@ -1,0 +1,172 @@
+TLENDER 87
+view 0 0 0 17 -0.87266463 0.453785598 0.69813168 0 1
+viewopts shading=0 prev=2 xray=0 color=3 light=0 studio=0 matcap=0 mflip=0 single=0.8,0.8,0.8 wirecol=0 bg=0 bgcol=0.05,0.05,0.05 cull=0 xalpha=0.5 xwire=1 xwalpha=0 shadow=0 shadowi=0.5 lightdir=0.57735,0.57735,0.57735 cavity=0 cavtype=0 cridge=1 cvalley=1 kridge=1 kvalley=1 outline=1 outcol=0,0,0 spec=1 hdri=0 hrot=0 hstr=1 hop=0 hblur=0.5 sworld=0 rtview=0 ov=1 grid=1 ax=1 ay=1 az=0 text=1 stats=0 cursor=1 extras=1 rel=1 sel=1 selstyle=0 orig=1 origall=0 wire=0 wthr=1 wop=1 fade=0 fadea=0.4 faceor=0 efaces=1 ecent=1 eseam=1 esharp=1 ecrease=1 ebevel=1 evn=0 eln=0 efn=0 nsize=0.1 bones=1 gz=1 gnav=1 gtool=1 gctx=1 gmove=0 grot=0 gscale=0 glsize=1 glens=1 gfocus=1 cfocus=1 cdof=1 cguides=1 talpha=0 tacut=0.1 tchan=0 dof=0
+render 1920 1080 100 64 4 0 2 0.0508 0.0508 0.0508 1 1 1
+anim 1 250 1 24
+lightpaths 4 4 12 0 8 -1 0.100000001 1024
+renderx 0 16 0.00999999978 1 8 32
+colormgmt 0 1
+output 0 2 8 15 90 3 1 0 0 95 685 1.70000005 1 1 0 0 4 1 6000 18
+outpath //render/
+mblur 0 0.5 1 1 0 0.100000001 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+realtime 1 1 1 0 1 0.0399999991 0 0.0500000007 0 64 4 0.400000006 16
+film 2 1.5 2
+safeareas 0.100000001 0.0500000007 0.0350000001 0.0350000001 0.174999997 0.0500000007 0.150000006 0.0500000007
+dlss 0 0 2 0 1 0 0 2 0 1 0 0 2 0 1
+realtime2 1 8 1 1 256
+rtvol 1 48 128 8 64 100 1 24 1 12
+volfog enabled=0;density=0.0199999996;height=0;falloff=0.200000003;color_r=1;color_g=1;color_b=1;anisotropy=0.200000003;emission_r=0;emission_g=0;emission_b=0;start=0;distance=1000;noise=0;noise_scale=4;wind_r=0;wind_g=0;wind_b=0
+realtime3 1 1 100
+cursor 0 0 0
+cursorrot 0 0 0
+pivot 3 0 0
+snap 0 1 0 0 0 0 1
+timeline 0 1 250
+markers 0
+meshes 1
+mesh 8 6
+v -1 -1 -1 1
+v 1 -1 -1 1
+v 1 1 -1 1
+v -1 1 -1 1
+v -1 -1 1 1
+v 1 -1 1 1
+v 1 1 1 1
+v -1 1 1 1
+f 4 0 3 2 1
+t 0 0.375 0 0.625 0 0.625 0.25 0.375 0.25
+f 4 4 5 6 7
+t 0 0.375 0.5 0.625 0.5 0.625 0.75 0.375 0.75
+f 4 0 1 5 4
+t 0 0.375 0.25 0.625 0.25 0.625 0.5 0.375 0.5
+f 4 2 3 7 6
+t 0 0.375 0.75 0.625 0.75 0.625 1 0.375 1
+f 4 1 2 6 5
+t 0 0.625 0.5 0.875 0.5 0.875 0.75 0.625 0.75
+f 4 3 0 4 7
+t 0 0.125 0.5 0.375 0.5 0.375 0.75 0.125 0.75
+vgroups 0 0
+seams 0
+s
+pins 0
+p
+materials 0
+world 0 0 0 World
+actions 0
+layers 1 0
+layer 1 0 0 0 0 0 0 1 0.55 0.55 0.55 0 BaseAnimation
+graphs 0
+armatures 1
+armature 4 0 0 0 0 0 0
+collections 0 0 1
+mirror 0 0 0
+bone -1 0.200000003 -0.300000012 0.100000001 0.400000006 0.899999976 0.300000012 0.300000012 0 1 0 0 0 0 0.25 0.100000001 0.0500000007 1 P
+pose 0.300000012 0.100000001 -0.200000003 0.909247458 0.219242468 -0.0241284724 0.353015125 1.20000005 0.899999976 1.10000002
+rig 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0
+bone -1 -0.5 0.200000003 0 -0.5 0.200000003 1.20000005 0 0 1 0 0 0 0 0.25 0.100000001 0.0500000007 1 Q
+pose -0.100000001 0.25 0.150000006 0.949555457 -0.168490961 0.228948653 0.132430568 1 1 1
+rig 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0
+bone -1 1 0.5 -0.200000003 1.29999995 0.600000024 0.800000012 -0.400000006 0 1 0 0 0 0 0.25 0.100000001 0.0500000007 1 O
+pose 0.100000001 -0.200000003 0.300000012 0.981856167 0.10602051 0.0342708007 -0.153439298 1.10000002 1.29999995 0.800000012
+rig 0 0 0 0 0 0 0 0 0 0 0 1 0 0 4
+con 13 1 1 0 0 2 32 1 0 1 1 1 0 0 0 0 0 0 0 0 0 0 1 1
+ct P
+cp 
+cn Transformation
+con 12 1 1 0 0 2 32 1 0 1 1 1 0 0 0 0 0 0 0 0 0 0 1 1
+ct 
+cp 
+cn Armature
+con 18 1 1 0 0 2 32 1 0 1 1 1 0 0 0 0 0 0 0 0 0 0 1 1
+ct P
+cp 
+cn Action
+con 16 1 1 0 0 2 32 1 0 1 1 1 0 0 0 0 0 0 0 0 0 0 1 1
+ct 
+cp 
+cn Limit Distance
+bone 1 -0.5 0.200000003 1.20000005 -0.200000003 0.400000006 1.89999998 0.200000003 0 1 0 0 0 0 0.25 0.100000001 0.0500000007 1 C
+pose 0.0500000007 0.100000001 0 0.983347476 0.942477822 0.106020503 0.143572167 1 1 1
+rig 0 0 0 0 0 0 0 0 0 0 0 1 0 0 1
+con 11 1 1 0 0 2 32 1 0 1 1 1 0 0 0 0 0 0 0 0 0 0 1 1
+ct P
+cp 
+cn Child Of
+curves 0
+objects 3 active 2
+o 3 -1 1 2 3 0.300000012 0.200000003 0.100000001 1.5 1.5 1.5 0.8 0.8 0.8 1 0 50 1000 1 1 1 0.100000001 Arm
+slots 0 0 0
+arm 0
+parent -1 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 
+modifier 0 -1 Armature
+anim -1 0 1 -1
+o 4 -1 3 -1 0.5 0.200000003 -0.400000006 0.600000024 1 2 1 0.8 0.8 0.8 1 0 50 1000 1 1 1 0.100000001 Alvo
+slots 0 0 0
+empty 1
+parent -1 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 
+modifier 0 -1 Armature
+anim -1 0 1 -1
+o 0 0 0 0 0 0 0 0 1 1 1 0.8 0.8 0.8 1 1 50 1000 1 1 1 0.100000001 Cube
+slots 0 0 0
+parent -1 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 
+modifier 0 -1 Armature
+anim -1 0 1 -1
+rig 1 1 2 5
+pr 0 1 3 1 -10000 7 0 10
+prb O
+prn dobra
+prd Quanto dobra
+dr 0 3 4 1 0 1 1 0 0
+drb C
+drp 
+dre clamp(var / 10, 0, 1) * pi
+k 0 0 -1 0 1 0 0 0 0 0 0 1.70158005 0.800000012 4.0999999
+dv 0 0 0 10 0 0 0 0 0 0
+dvn var
+dvb O
+dvp dobra
+dvb 
+dvp 
+oc 2
+con 2 1 1 0 0 2 32 1 0 1 1 1 0 0 0 0 0 0 0 0 0 0 1 1
+ct P
+cp 
+cn Copy Location
+cx 0 0
+cxt Arm
+oc 2
+con 11 1 1 0 0 2 32 1 0 1 1 1 0 0 0 0 0 0 0 0 0 0 1 1
+ct 
+cp 
+cn Child Of
+cx 0 0
+cxt Alvo
+cxc 511 0 0.760184467 -0.308619857 -0.202817082 0 0.520070195 0.38259998 -0.379467994 0 0.389418364 0.0914932862 0.90270102 0 -1.19500792 0.954093099 -0.425184369 0.99999994
+cb 0 2 0
+cx 3 0
+cxt 
+cxx 1 2 0 1 2 0 0 0 0 0 0 1 1 0 0 1 2.5 0 0 1 1
+cb 0 2 1
+cx 0 0
+cxt 
+cxs 0 0 0 0 0.25 0.5 0 0 0 0 0 0
+cxsn P|Q
+cb 0 2 2
+cx 3 0
+cxt 
+cxa 0 2 0 1 1 30
+cxan Nenhuma
+cb 0 2 3
+cx 0 0
+cxt Alvo
+cxl 4.89618015 1
+cb 0 3 0
+cx 1 0
+cxt 
+cxc 63 0 1.30101061 -0.607552409 0.433879733 0 0.740984023 0.944350839 -0.899524152 0 0.0911823362 0.994525671 1.11919808 0 -0.419449091 0.615306854 -0.185294926 1
+rigend
+collections 1 0 3
+col -1 -1 0 0 0 0 0 1 0 0 0
+coln Scene Collection
+cl 0 0 0 1 0 2
+end

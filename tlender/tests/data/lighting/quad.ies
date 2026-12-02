@@ -1,0 +1,11 @@
+IESNA:LM-63-2002
+[TEST] Tlender synthetic profile (one quadrant, mirrored)
+[MANUFAC] Tlender
+TILT=NONE
+1 1000 2.0 7 3 1 2 0.1 0.1 0.0
+1.0 1.0 50
+0 15 30 45 60 75 90
+0 45 90
+800 760 650 480 300 120 20
+800 700 500 300 150 60 10
+800 600 380 200 90 30 5

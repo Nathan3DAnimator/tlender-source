@@ -1,0 +1,871 @@
+{
+"blender": "5.1.2",
+"file": "shading.usda",
+"frame_start": 0,
+"frame_end": 0,
+"fps": 24.0,
+"objects": [
+{
+"name": "Full",
+"type": "MESH",
+"parent": "Root",
+"parent_type": "OBJECT",
+"parent_bone": "",
+"matrix_basis": [
+1.0,
+0.0,
+0.0,
+2.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"matrix_parent_inverse": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"rotation_mode": "XYZ",
+"animated": false,
+"mesh": {
+"co": [
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+1.0,
+1.0,
+0.0,
+0.0,
+1.0,
+0.0
+],
+"face_sizes": [
+4
+],
+"loops": [
+0,
+1,
+2,
+3
+],
+"smooth": [
+true
+],
+"face_mat": [
+0
+],
+"slots": [
+"Interface"
+],
+"uv": [],
+"vgroups": [],
+"weights": [
+[],
+[],
+[],
+[]
+],
+"modifiers": []
+}
+},
+{
+"name": "Inherits",
+"type": "MESH",
+"parent": "Root",
+"parent_type": "OBJECT",
+"parent_bone": "",
+"matrix_basis": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"matrix_parent_inverse": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"rotation_mode": "XYZ",
+"animated": false,
+"mesh": {
+"co": [
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+1.0,
+1.0,
+0.0,
+0.0,
+1.0,
+0.0
+],
+"face_sizes": [
+4
+],
+"loops": [
+0,
+1,
+2,
+3
+],
+"smooth": [
+true
+],
+"face_mat": [
+0
+],
+"slots": [
+"Textured"
+],
+"uv": [
+0.0,
+0.0,
+1.0,
+0.0,
+1.0,
+1.0,
+0.0,
+1.0
+],
+"vgroups": [],
+"weights": [
+[],
+[],
+[],
+[]
+],
+"modifiers": []
+}
+},
+{
+"name": "Looks",
+"type": "EMPTY",
+"parent": "Root",
+"parent_type": "OBJECT",
+"parent_bone": "",
+"matrix_basis": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"matrix_parent_inverse": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"rotation_mode": "XYZ",
+"animated": false
+},
+{
+"name": "Root",
+"type": "EMPTY",
+"parent": "",
+"parent_type": "OBJECT",
+"parent_bone": "",
+"matrix_basis": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"matrix_parent_inverse": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"rotation_mode": "XYZ",
+"animated": false
+}
+],
+"materials": [
+{
+"name": "Interface",
+"inputs": {
+"Base Color": [
+0.3,
+0.6,
+0.2,
+1.0
+],
+"Metallic": 0.5,
+"Roughness": 0.8,
+"IOR": 1.5,
+"Alpha": 1.0,
+"Normal": [
+0.0,
+0.0,
+0.0
+],
+"Weight": 0.0,
+"Diffuse Roughness": 0.0,
+"Subsurface Weight": 0.0,
+"Subsurface Radius": [
+1.0,
+0.2,
+0.1
+],
+"Subsurface Scale": 0.05,
+"Subsurface IOR": 1.4,
+"Subsurface Anisotropy": 0.0,
+"Specular IOR Level": 0.5,
+"Specular Tint": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"Anisotropic": 0.0,
+"Anisotropic Rotation": 0.0,
+"Tangent": [
+0.0,
+0.0,
+0.0
+],
+"Transmission Weight": 0.0,
+"Coat Weight": 0.0,
+"Coat Roughness": 0.03,
+"Coat IOR": 1.5,
+"Coat Tint": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"Coat Normal": [
+0.0,
+0.0,
+0.0
+],
+"Sheen Weight": 0.0,
+"Sheen Roughness": 0.5,
+"Sheen Tint": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"Emission Color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"Emission Strength": 0.0,
+"Thin Film Thickness": 0.0,
+"Thin Film IOR": 1.33
+},
+"textures": {},
+"blend_method": "HASHED"
+},
+{
+"name": "Textured",
+"inputs": {
+"Base Color": [
+0.8,
+0.8,
+0.8,
+1.0
+],
+"Metallic": 0.0,
+"Roughness": 0.5,
+"IOR": 1.33,
+"Alpha": 1.0,
+"Normal": [
+0.0,
+0.0,
+0.0
+],
+"Weight": 0.0,
+"Diffuse Roughness": 0.0,
+"Subsurface Weight": 0.0,
+"Subsurface Radius": [
+1.0,
+0.2,
+0.1
+],
+"Subsurface Scale": 0.05,
+"Subsurface IOR": 1.4,
+"Subsurface Anisotropy": 0.0,
+"Specular IOR Level": 0.5,
+"Specular Tint": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"Anisotropic": 0.0,
+"Anisotropic Rotation": 0.0,
+"Tangent": [
+0.0,
+0.0,
+0.0
+],
+"Transmission Weight": 0.0,
+"Coat Weight": 0.3,
+"Coat Roughness": 0.2,
+"Coat IOR": 1.5,
+"Coat Tint": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"Coat Normal": [
+0.0,
+0.0,
+0.0
+],
+"Sheen Weight": 0.0,
+"Sheen Roughness": 0.5,
+"Sheen Tint": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"Emission Color": [
+1.0,
+1.0,
+1.0,
+1.0
+],
+"Emission Strength": 1.0,
+"Thin Film Thickness": 0.0,
+"Thin Film IOR": 1.33
+},
+"textures": {
+"Base Color": {
+"file": "checker.png",
+"colorspace": "Non-Color",
+"socket": "Color",
+"interpolation": "Linear",
+"extension": "MIRROR"
+},
+"Metallic": {
+"file": "checker.png",
+"colorspace": "Non-Color",
+"socket": "Blue",
+"interpolation": "Linear",
+"extension": "EXTEND"
+},
+"Roughness": {
+"file": "checker.png",
+"colorspace": "Non-Color",
+"socket": "Green",
+"interpolation": "Linear",
+"extension": "EXTEND"
+},
+"Alpha": {
+"node": "MATH"
+},
+"Normal": {
+"node": "NORMAL_MAP"
+},
+"Emission Color": {
+"file": "checker.png",
+"colorspace": "Non-Color",
+"socket": "Color",
+"interpolation": "Linear",
+"extension": "MIRROR"
+}
+},
+"blend_method": "BLEND"
+}
+],
+"frames": {
+"1": {
+"world": {
+"Full": [
+1.0,
+0.0,
+0.0,
+2.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"Inherits": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"Looks": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"Root": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"bones": {},
+"deformed": {}
+},
+"6": {
+"world": {
+"Full": [
+1.0,
+0.0,
+0.0,
+2.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"Inherits": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"Looks": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"Root": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"bones": {},
+"deformed": {}
+},
+"12": {
+"world": {
+"Full": [
+1.0,
+0.0,
+0.0,
+2.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"Inherits": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"Looks": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"Root": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"bones": {},
+"deformed": {}
+},
+"19": {
+"world": {
+"Full": [
+1.0,
+0.0,
+0.0,
+2.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"Inherits": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"Looks": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"Root": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"bones": {},
+"deformed": {}
+},
+"24": {
+"world": {
+"Full": [
+1.0,
+0.0,
+0.0,
+2.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"Inherits": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"Looks": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"Root": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"bones": {},
+"deformed": {}
+}
+}
+}

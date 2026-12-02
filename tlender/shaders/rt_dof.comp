@@ -1,0 +1,139 @@
+#version 460
+// Real-time engine: depth of field of the viewport (rt_vol.c), at the internal resolution before the TSR. The camera's
+// thin lens (kernel_camera.h: lens radius, focus distance, blades, rotation, anamorphic ratio) gives each pixel its
+// circle of confusion in pixels, exactly the blur the path tracers sample; the image is then gathered over the lens's
+// own shape scaled by the largest circle of the neighborhood (tiles of 16 px, dilated: Jimenez's "Next Generation Post
+// Processing"), each sample weighted by whether its own circle covers this pixel (scatter as gather) and, behind the
+// pixel, by the pixel's circle (a sharp foreground isn't covered by the background). The pattern turns every frame and
+// the TSR averages it. A final render samples the lens instead (rt_engine.c: exact).
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+#include "rt_common.glsl"
+
+layout(set = 0, binding = B_GBZ, r32f) uniform readonly image2D g_gbz;
+layout(set = 0, binding = B_COLOR, rgba16f) uniform image2D g_color;
+layout(set = 1, binding = 9, rgba16f) uniform image2D g_dsrc;
+layout(set = 1, binding = 10, rgba16f) uniform image2D g_ctile;
+layout(set = 1, binding = 11, rgba16f) uniform image2D g_ctile2;
+
+#define M_COC 0
+#define M_TILE 1
+#define M_DILATE 2
+#define M_GATHER 3
+#define TILE 16
+
+// PC.a: mode, samples, blades; PC.b: lens radius (m), focus (m), blade rotation, 1 / anamorphic ratio
+float coc_px(float z) {
+    float A = PC.b.x, Fd = max(PC.b.y, 1e-4);
+    float px_per_unit = 0.5 * float(F.res.x) / max(F.cam_fwd.w, 1e-8);
+    float c;
+    if (F.cam_pos.w > 0.5) c = A * (z - Fd) / Fd * px_per_unit;      // orthographic: half width in meters
+    else c = A * (1.0 / Fd - 1.0 / max(z, 1e-4)) * px_per_unit;      // perspective: tangent units
+    return clamp(c, -float(PC.a.w), float(PC.a.w));
+}
+
+const float PI = 3.14159265;
+
+// A point of the aperture (unit radius) from u in [0, 1)^2: a disk or a regular polygon (kernel_camera.h's mapping)
+vec2 aperture(vec2 u) {
+    int blades = PC.a.z;
+    vec2 b;
+    if (blades < 3) {
+        vec2 a = 2.0 * u - 1.0;
+        if (a.x == 0.0 && a.y == 0.0) return vec2(0.0);
+        float r, th;
+        if (abs(a.x) > abs(a.y)) {
+            r = a.x;
+            th = 0.25 * PI * (a.y / a.x);
+        } else {
+            r = a.y;
+            th = 0.5 * PI - 0.25 * PI * (a.x / a.y);
+        }
+        b = r * vec2(cos(th), sin(th));
+    } else {
+        float bl = float(blades);
+        float corner = floor(u.x * bl);
+        float uu = sqrt(u.x * bl - corner);
+        float vv = u.y * uu;
+        uu = 1.0 - uu;
+        float angle = PI / bl;
+        vec2 p = vec2((uu + vv) * cos(angle), (uu - vv) * sin(angle));
+        float rot = PC.b.z + corner * 2.0 * PI / bl;
+        float cr = cos(rot), sr = sin(rot);
+        b = vec2(cr * p.x - sr * p.y, sr * p.x + cr * p.y);
+    }
+    b.x *= PC.b.w;
+    return b;
+}
+
+void main() {
+    int mode = PC.a.x;
+    ivec2 res = F.res.xy;
+    if (mode == M_COC) {
+        ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+        if (any(greaterThanEqual(px, res))) return;
+        float z = imageLoad(g_gbz, px).x;
+        imageStore(g_dsrc, px, vec4(imageLoad(g_color, px).rgb, coc_px(z > 1e29 ? 1e7 : z)));
+        return;
+    }
+    if (mode == M_TILE) { // one thread per tile: the largest far and near circles
+        ivec2 t = ivec2(gl_GlobalInvocationID.xy);
+        ivec2 nt = (res + TILE - 1) / TILE;
+        if (any(greaterThanEqual(t, nt))) return;
+        float far = 0.0, near = 0.0;
+        for (int y = 0; y < TILE; y++)
+            for (int x = 0; x < TILE; x++) {
+                ivec2 p = min(t * TILE + ivec2(x, y), res - 1);
+                float c = imageLoad(g_dsrc, p).a;
+                far = max(far, c);
+                near = max(near, -c);
+            }
+        imageStore(g_ctile, t, vec4(far, near, 0.0, 0.0));
+        return;
+    }
+    if (mode == M_DILATE) {
+        ivec2 t = ivec2(gl_GlobalInvocationID.xy);
+        ivec2 nt = (res + TILE - 1) / TILE;
+        if (any(greaterThanEqual(t, nt))) return;
+        vec2 m = vec2(0.0);
+        int rr = int(ceil(float(PC.a.w) / float(TILE)));
+        for (int y = -rr; y <= rr; y++)
+            for (int x = -rr; x <= rr; x++) m = max(m, imageLoad(g_ctile, clamp(t + ivec2(x, y), ivec2(0), nt - 1)).xy);
+        imageStore(g_ctile2, t, vec4(m, 0.0, 0.0));
+        return;
+    }
+    // M_GATHER
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(px, res))) return;
+    vec4 c0 = imageLoad(g_dsrc, px);
+    vec2 tm = imageLoad(g_ctile2, px / TILE).xy;
+    float R = max(tm.x, tm.y);
+    if (R < 0.5) {
+        imageStore(g_color, px, vec4(c0.rgb, 1.0));
+        return;
+    }
+    float a0 = abs(c0.a);
+    float w0 = 1.0 / (PI * max(a0, 0.5) * max(a0, 0.5));
+    vec3 sum = c0.rgb * w0;
+    float wsum = w0;
+    int n = max(PC.a.y, 4);
+    // this frame's rotation of the pattern (the TSR averages the frames)
+    float r1 = fract(float(F.frame.x) * 0.7548776662), r2 = fract(float(F.frame.x) * 0.5698402910);
+    for (int i = 0; i < 256; i++) {
+        if (i >= n) break;
+        vec2 u = vec2(fract((float(i) + r1) / float(n)), fract(float(i) * 0.6180339887 + r2));
+        vec2 off = aperture(u) * R;
+        float dist = length(off);
+        ivec2 p = clamp(px + ivec2(round(off)), ivec2(0), res - 1);
+        vec4 s = imageLoad(g_dsrc, p);
+        float cs = abs(s.a);
+        if (s.a > c0.a) cs = min(cs, a0); // behind this pixel: not over a sharper pixel
+        float cover = clamp(cs - dist + 0.5, 0.0, 1.0);
+        float w = cover / (PI * max(cs, 0.5) * max(cs, 0.5));
+        sum += s.rgb * w;
+        wsum += w;
+    }
+    imageStore(g_color, px, vec4(sum / max(wsum, 1e-12), 1.0));
+}

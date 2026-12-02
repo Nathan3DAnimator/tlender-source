@@ -1,0 +1,249 @@
+#version 450
+// Collisions between particles on the GPU (src/kernel/particle_contact.h has the method, particles_collide.c does the
+// same on the CPU): after each substep, the alive particles go into a hashed grid sorted by cell (count, exclusive scan,
+// scatter, then each bucket sorted by index so the neighbors are visited in the CPU's order), then the Jacobi iterations
+// of the position contacts, the velocity from the moves and the velocity pass. One dispatch per pass (PKC_MODE).
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 256) in;
+
+layout(std430, set = 0, binding = 0) readonly buffer Sys { float g_sys[]; };
+layout(std430, set = 0, binding = 1) readonly buffer World { float g_world[]; };
+layout(std430, set = 0, binding = 2) buffer Pos { vec4 g_pos[]; };
+layout(std430, set = 0, binding = 3) buffer Vel { vec4 g_vel[]; };
+layout(std430, set = 0, binding = 4) buffer Rot { vec4 g_rot[]; };
+layout(std430, set = 0, binding = 5) buffer Ave { vec4 g_ave[]; };
+layout(std430, set = 0, binding = 8) buffer Grid { uint g_grid[]; };   // [0..T] starts, [T+1..2T] cursors, then block sums
+layout(std430, set = 0, binding = 9) buffer Items { uint g_items[]; }; // the alive particles by bucket
+layout(std430, set = 0, binding = 10) buffer Cells { ivec4 g_cells[]; }; // by particle: cell xyz, alive; then by slot
+layout(std430, set = 0, binding = 11) buffer Aux { vec4 g_aux[]; };   // by slot: x, q, vpre, v, dth; by particle: ppre
+
+layout(push_constant) uniform PC {
+    float t1;      // the substep's end (frames): alive = born by it and not dead
+    float dt;      // seconds
+    int mode_unused; // the mode is the specialization constant PKC_MODE (one pipeline per pass)
+    int hi;        // particles that may be born (thread count of the particle passes)
+    int n;         // particles allocated (the aux arrays' stride)
+    int hash;      // buckets
+    int nsums;     // scan blocks
+    int rot;       // rotations kept
+} pc;
+
+#define M_CLEAR 0
+#define M_COUNT 1
+#define M_SCAN_LOCAL 2
+#define M_SCAN_TOP 3
+#define M_SCAN_ADD 4
+#define M_SCATTER 5
+#define M_SORT 6
+#define M_POSITION 7
+#define M_SNAP 8
+#define M_MOVE_VEL 9
+#define M_VSNAP 10
+#define M_VELOCITY 11
+#define M_GATHER 12
+
+#define KERNEL_GLSL
+float pks(int pk, int i);
+float pkw(int pk, int i);
+#include "kernel/particle_kernel.h"
+float pks(int pk, int i) { return g_sys[i]; }
+float pkw(int pk, int i) { return g_world[i]; }
+
+// The snapshots in grid order (slot k: the particle g_items[k]), so a bucket's neighbors are contiguous; PPRE by particle
+#define SX(k) (k)
+#define SQ(k) (pc.n + (k))
+#define SVPRE(k) (2 * pc.n + (k))
+#define SV(k) (3 * pc.n + (k))
+#define DTH(k) (4 * pc.n + (k))
+#define PPRE(p) (5 * pc.n + (p))
+#define SCELL(k) (pc.n + (k))
+
+vec3 pkc_x(int pk, int k) { return g_aux[SX(k)].xyz; }
+float pkc_size(int pk, int k) { return g_aux[SX(k)].w; }
+PQuat pkc_q(int pk, int k) {
+    if (pc.rot == 0) return pq(1.0, vec3(0.0));
+    vec4 q = g_aux[SQ(k)];
+    return pq(q.x, q.yzw);
+}
+vec3 pkc_vpre(int pk, int k) { return g_aux[SVPRE(k)].xyz; }
+vec3 pkc_v(int pk, int k) { return g_aux[SV(k)].xyz; }
+int pkc_start(int pk, int h) { return int(g_grid[h]); }
+int pkc_item(int pk, int k) { return int(g_items[k]); }
+int pkc_cell(int pk, int k, int axis) { return g_cells[SCELL(k)][axis]; }
+// the object shapes' code only in the pipeline that uses them (a specialization constant: the spheres' runs lighter)
+layout(constant_id = 0) const int PKC_SHAPES = 0;
+// the pass (one pipeline each: a pass does not pay the registers of the others) and the mesh colliders in POSITION
+layout(constant_id = 1) const int PKC_MODE = 0;
+layout(constant_id = 2) const int PKC_MESHES = 0;
+#define PKC_SHAPES_ON(pk) (PKC_SHAPES != 0)
+#include "kernel/particle_contact.h"
+
+shared uint s_scan[2048];
+
+bool alive(int p) { return pk_birth_time(0, p) <= pc.t1 && g_pos[p].w > pc.t1; }
+
+float mesh_radius(int p, float size) {
+    int cf = pks_int(0, PKS_COL_FLAGS);
+    if ((cf & PKCF_SHAPE) != 0) return pks(0, pks_int(0, PKS_COL_SHAPE_OFF) + pkc_shape(0, p) * PKCS_SIZE + 3) * size;
+    return pkc_radius(0, size);
+}
+
+void main() {
+    int id = int(gl_GlobalInvocationID.x);
+    uint mask = uint(pc.hash - 1);
+    float cell = pks(0, PKS_COL_CELL);
+    if (PKC_MODE == M_CLEAR) { // starts and cursors
+        if (id <= 2 * pc.hash) g_grid[id] = 0u;
+        return;
+    }
+    if (PKC_MODE == M_SCAN_LOCAL || PKC_MODE == M_SCAN_ADD) { // 2048 entries per group, 8 per thread
+        int base = int(gl_WorkGroupID.x) * 2048, t = int(gl_LocalInvocationID.x);
+        int count = pc.hash + 1;
+        if (PKC_MODE == M_SCAN_ADD) {
+            uint add = g_grid[2 * pc.hash + 1 + gl_WorkGroupID.x];
+            for (int k = 0; k < 8; k++) {
+                int i = base + t * 8 + k;
+                if (i < count) g_grid[i] += add;
+            }
+            return;
+        }
+        uint sum = 0u;
+        uint v[8];
+        for (int k = 0; k < 8; k++) {
+            int i = base + t * 8 + k;
+            v[k] = i < count ? g_grid[i] : 0u;
+            sum += v[k];
+        }
+        s_scan[t] = sum;
+        barrier();
+        for (int off = 1; off < 256; off <<= 1) { // inclusive scan of the 256 thread sums (Hillis-Steele)
+            uint x = t >= off ? s_scan[t - off] : 0u;
+            barrier();
+            s_scan[t] += x;
+            barrier();
+        }
+        uint run = t > 0 ? s_scan[t - 1] : 0u;
+        for (int k = 0; k < 8; k++) {
+            int i = base + t * 8 + k;
+            if (i < count) g_grid[i] = run;
+            run += v[k];
+        }
+        if (t == 255) g_grid[2 * pc.hash + 1 + gl_WorkGroupID.x] = s_scan[255];
+        return;
+    }
+    if (PKC_MODE == M_SCAN_TOP) { // one group: the block sums, exclusive
+        int t = int(gl_LocalInvocationID.x);
+        int per = (pc.nsums + 255) / 256;
+        uint sum = 0u;
+        for (int k = 0; k < per; k++) {
+            int i = t * per + k;
+            if (i < pc.nsums) sum += g_grid[2 * pc.hash + 1 + i];
+        }
+        s_scan[t] = sum;
+        barrier();
+        for (int off = 1; off < 256; off <<= 1) {
+            uint x = t >= off ? s_scan[t - off] : 0u;
+            barrier();
+            s_scan[t] += x;
+            barrier();
+        }
+        uint run = t > 0 ? s_scan[t - 1] : 0u;
+        for (int k = 0; k < per; k++) {
+            int i = t * per + k;
+            if (i < pc.nsums) {
+                uint x = g_grid[2 * pc.hash + 1 + i];
+                g_grid[2 * pc.hash + 1 + i] = run;
+                run += x;
+            }
+        }
+        return;
+    }
+    if (PKC_MODE == M_SORT) { // each bucket's items by index (insertion sort: buckets are small)
+        if (id >= pc.hash) return;
+        int a = int(g_grid[id]), b = int(g_grid[id + 1]);
+        for (int i = a + 1; i < b; i++) {
+            uint x = g_items[i];
+            int j = i - 1;
+            while (j >= a && g_items[j] > x) {
+                g_items[j + 1] = g_items[j];
+                j--;
+            }
+            g_items[j + 1] = x;
+        }
+        return;
+    }
+    // the particle passes: count and scatter by particle, the rest by slot of the sorted grid
+    if (PKC_MODE == M_COUNT) {
+        int p = id;
+        if (p >= pc.hi) return;
+        bool on = alive(p);
+        vec4 x = g_pos[p];
+        ivec3 c = ivec3(floor(x.xyz / cell));
+        g_cells[p] = ivec4(c, on ? 1 : 0);
+        if (!on) return;
+        g_aux[PPRE(p)] = x;
+        atomicAdd(g_grid[pkc_hash(c.x, c.y, c.z, mask)], 1u); // counts, then an exclusive scan: the starts
+        return;
+    }
+    if (PKC_MODE == M_SCATTER) {
+        int p = id;
+        if (p >= pc.hi || g_cells[p].w == 0) return;
+        ivec4 c = g_cells[p];
+        uint h = pkc_hash(c.x, c.y, c.z, mask);
+        uint k = atomicAdd(g_grid[uint(pc.hash) + 1u + h], 1u);
+        g_items[g_grid[h] + k] = uint(p);
+        return;
+    }
+    int k = id;
+    if (k >= int(g_grid[pc.hash])) return; // the alive ones
+    int p = int(g_items[k]);
+    if (PKC_MODE == M_GATHER) { // the snapshots in grid order, after the step
+        vec4 v = g_vel[p];
+        g_aux[SX(k)] = vec4(g_pos[p].xyz, v.w);
+        g_aux[SVPRE(k)] = v;
+        g_cells[SCELL(k)] = g_cells[p];
+        if (pc.rot != 0) {
+            g_aux[SQ(k)] = g_rot[p];
+            g_aux[DTH(k)] = vec4(0.0);
+        }
+        return;
+    }
+    if (PKC_MODE == M_POSITION) {
+        if ((pks_int(0, PKS_COL_FLAGS) & PKCF_SELF) == 0) return;
+        PKDelta d = pkc_solve_position(0, k);
+        vec3 x = pkc_x(0, k);
+        vec3 nx = x + d.dx;
+        bool meshes = PKC_MESHES != 0 && (pks_int(0, PKS_FLAGS) & PKF_COLLIDE) != 0 && pkw_int(0, PKW_NODE_COUNT) > 0;
+        if (meshes && dot(d.dx, d.dx) > 0.0) {
+            PKHit h = pk_collide_segment(0, x, nx, mesh_radius(p, pkc_size(0, k)), -1);
+            if (h.hit) nx = mix(x, nx, h.t) + h.n * PK_COLLISION_MIN_DISTANCE;
+        }
+        g_pos[p].xyz = nx;
+        if (pc.rot != 0 && dot(d.dth, d.dth) > 0.0) {
+            PQuat q = pq_norm(pq_mul(pq_axis_angle(d.dth, length(d.dth)), pkc_q(0, k)));
+            g_rot[p] = vec4(q.w, q.v);
+            g_aux[DTH(k)].xyz += d.dth;
+        }
+        return;
+    }
+    if (PKC_MODE == M_SNAP) {
+        g_aux[SX(k)] = vec4(g_pos[p].xyz, g_vel[p].w);
+        if (pc.rot != 0) g_aux[SQ(k)] = g_rot[p];
+        return;
+    }
+    if (PKC_MODE == M_MOVE_VEL) {
+        float inv = 1.0 / pc.dt;
+        g_vel[p].xyz += (g_pos[p].xyz - g_aux[PPRE(p)].xyz) * inv;
+        if (pc.rot != 0) g_ave[p].xyz += g_aux[DTH(k)].xyz * inv;
+        return;
+    }
+    if (PKC_MODE == M_VSNAP) {
+        g_aux[SV(k)] = g_vel[p];
+        return;
+    }
+    if (PKC_MODE == M_VELOCITY) {
+        if ((pks_int(0, PKS_COL_FLAGS) & PKCF_SELF) == 0) return;
+        g_vel[p].xyz += pkc_solve_velocity(0, k, pc.dt);
+    }
+}

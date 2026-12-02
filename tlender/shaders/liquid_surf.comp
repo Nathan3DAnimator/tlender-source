@@ -1,0 +1,183 @@
+#version 450
+// The liquid's surface on the GPU (src/liquid_surface.c does the same on the CPU): Zhu & Bridson's SDF of the sorted
+// particles on a grid mesh_scale times finer than the simulation's (the cells far from any particle skipped, the ones
+// deep inside set inside), smoothing passes in the narrow band, then surface nets: a vertex per crossed cell and a quad
+// per crossed grid edge, numbered by exclusive scans (the same mesh every run).
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 256) in;
+layout(constant_id = 0) const int MODE = 0;
+
+#include "liquid_common.glsl"
+
+#define SF_FLAGS 0
+#define SF_PHI 1
+#define SF_SMOOTH 2
+#define SF_VFLAG 3
+#define SF_VERT 4
+#define SF_QCOUNT 5
+#define SF_QUAD 6
+
+// the surface grid: misc.xyz nodes, misc.w the smoothing pass parity; par: hs, R, r, far; gdt.x: mesh_scale
+#define MX pc.misc.x
+#define MY pc.misc.y
+#define MZ pc.misc.z
+uint fidx(int i, int j, int k) { return uint(i) + uint(MX) * (uint(j) + uint(MY) * uint(k)); }
+ivec3 fijk(uint id) { return ivec3(int(id % uint(MX)), int((id / uint(MX)) % uint(MY)), int(id / (uint(MX) * uint(MY)))); }
+uint MM() { return uint(MX) * uint(MY) * uint(MZ); }
+float sphi(uint id) { return g_sphi2[id]; } // the current SDF (the first half)
+
+void main() {
+    uint id = gid();
+    if (MODE == SF_FLAGS) {
+        // per simulation cell: bit 12 a particle within one cell, bit 13 deep inside (it and its 26 neighbours full)
+        if (id >= uint(NN)) return;
+        ivec3 c = nijk(id);
+        if (c.x >= NX || c.y >= NY || c.z >= NZ) return;
+        bool near = false, deep = true;
+        uint full = uint(max(1.0, pc.par2.y * 0.5));
+        for (int dk = -1; dk <= 1; dk++)
+            for (int dj = -1; dj <= 1; dj++)
+                for (int di = -1; di <= 1; di++) {
+                    ivec3 q = c + ivec3(di, dj, dk);
+                    if (q.x < 0 || q.y < 0 || q.z < 0 || q.x >= NX || q.y >= NY || q.z >= NZ) {
+                        deep = false;
+                        continue;
+                    }
+                    uint key = cell_key(q.x, q.y, q.z);
+                    uint n = g_cstart[key + 1u] - g_cstart[key];
+                    near = near || n > 0u;
+                    deep = deep && n >= full;
+                }
+        uint cell = g_cell[id] & ~0x3000u;
+        g_cell[id] = cell | (near ? 0x1000u : 0u) | (deep ? 0x2000u : 0u);
+    } else if (MODE == SF_PHI) {
+        if (id >= MM()) return;
+        ivec3 f = fijk(id);
+        float hs = pc.par.x, R = pc.par.y, r = pc.par.z, far = pc.par.w;
+        vec3 x = pc.oh.xyz + vec3(f) * hs;
+        ivec3 c = clamp(ivec3(floor((x - pc.oh.xyz) / HH)), ivec3(0), ivec3(NX - 1, NY - 1, NZ - 1));
+        uint cell = g_cell[nidx(c.x, c.y, c.z)];
+        if ((cell & 0x1000u) == 0u) {
+            g_sphi2[id] = far;
+            return;
+        }
+        if ((cell & 0x2000u) != 0u) {
+            g_sphi2[id] = -r - pc.gdt.y;
+            return;
+        }
+        // fixed point sums (the particles of a cell come in any order): w and w * d / R, 2^16
+        float R2 = R * R;
+        int ws = 0;
+        ivec3 sp = ivec3(0);
+        for (int dk = -1; dk <= 1; dk++)
+            for (int dj = -1; dj <= 1; dj++)
+                for (int di = -1; di <= 1; di++) {
+                    ivec3 q = c + ivec3(di, dj, dk);
+                    if (q.x < 0 || q.y < 0 || q.z < 0 || q.x >= NX || q.y >= NY || q.z >= NZ) continue;
+                    uint key = cell_key(q.x, q.y, q.z);
+                    for (uint p = g_cstart[key]; p < g_cstart[key + 1u]; p++) {
+                        vec3 d = g_pos[p].xyz - x;
+                        float d2 = dot(d, d);
+                        if (d2 >= R2) continue;
+                        float t = 1.0 - d2 / R2, w = t * t * t;
+                        ws += int(round(w * 65536.0));
+                        sp += ivec3(round(w * d / R * 65536.0));
+                    }
+                }
+        g_sphi2[id] = ws <= 0 ? far : length(vec3(sp) / float(ws)) * R - r - pc.gdt.y; // gdt.y: the dilation (m)
+    } else if (MODE == SF_SMOOTH) {
+        // misc.w: 0 reads the first half and writes the second, 1 the reverse
+        uint M = MM();
+        if (id >= M) return;
+        uint src = pc.misc.w == 0 ? 0u : M, dst = pc.misc.w == 0 ? M : 0u;
+        if (pc.misc.w == 2) { // the result of an odd number of passes back into the first half
+            g_sphi2[id] = g_sphi2[M + id];
+            return;
+        }
+        ivec3 f = fijk(id);
+        float v = g_sphi2[src + id];
+        float band = 3.0 * pc.par.x;
+        if (abs(v) > band || f.x == 0 || f.y == 0 || f.z == 0 || f.x == MX - 1 || f.y == MY - 1 || f.z == MZ - 1) {
+            g_sphi2[dst + id] = v;
+            return;
+        }
+        uint sx = uint(MX), sxy = uint(MX) * uint(MY);
+        float sum = g_sphi2[src + id - 1u] + g_sphi2[src + id + 1u] + g_sphi2[src + id - sx] + g_sphi2[src + id + sx] +
+                    g_sphi2[src + id - sxy] + g_sphi2[src + id + sxy];
+        g_sphi2[dst + id] = 0.5 * v + 0.5 * (sum / 6.0);
+    } else if (MODE == SF_VFLAG) {
+        // per cell (indexed like its lower node): 1 when the surface crosses it
+        uint M = MM();
+        if (id >= M) return;
+        ivec3 f = fijk(id);
+        uint flag = 0u;
+        if (f.x < MX - 1 && f.y < MY - 1 && f.z < MZ - 1) {
+            bool in_ = false, out_ = false;
+            [[unroll]] for (int q = 0; q < 8; q++) {
+                float v = sphi(fidx(f.x + (q & 1), f.y + ((q >> 1) & 1), f.z + (q >> 2)));
+                if (v < 0.0) in_ = true;
+                else out_ = true;
+            }
+            flag = in_ && out_ ? 1u : 0u;
+        }
+        g_six[id] = flag;
+    } else if (MODE == SF_VERT) {
+        uint M = MM();
+        if (id >= M) return;
+        uint vi = g_six[id];
+        if (g_six[id + 1u] == vi) return; // not crossed
+        ivec3 f = fijk(id);
+        float v[8];
+        [[unroll]] for (int q = 0; q < 8; q++) v[q] = sphi(fidx(f.x + (q & 1), f.y + ((q >> 1) & 1), f.z + (q >> 2)));
+        const ivec2 E[12] = ivec2[12](ivec2(0, 1), ivec2(2, 3), ivec2(4, 5), ivec2(6, 7), ivec2(0, 2), ivec2(1, 3), ivec2(4, 6), ivec2(5, 7),
+                                      ivec2(0, 4), ivec2(1, 5), ivec2(2, 6), ivec2(3, 7));
+        vec3 s = vec3(0.0);
+        int ne = 0;
+        [[unroll]] for (int e = 0; e < 12; e++) {
+            float a = v[E[e].x], b = v[E[e].y];
+            if ((a < 0.0) == (b < 0.0)) continue;
+            float t = a / (a - b);
+            vec3 pa = vec3(E[e].x & 1, (E[e].x >> 1) & 1, E[e].x >> 2), pb = vec3(E[e].y & 1, (E[e].y >> 1) & 1, E[e].y >> 2);
+            s += pa + t * (pb - pa);
+            ne++;
+        }
+        if (vi < uint(pc.dims.w)) g_svert[vi] = vec4(pc.oh.xyz + (vec3(f) + s / float(ne)) * pc.par.x, 1.0);
+    } else if (MODE == SF_QCOUNT || MODE == SF_QUAD) {
+        uint M = MM();
+        if (id >= M) return;
+        ivec3 f = fijk(id);
+        float v0 = sphi(id);
+        uint cnt = 0u;
+        uint qbase = MODE == SF_QUAD ? g_six[M + 1u + id] : 0u;
+        [[unroll]] for (int a = 0; a < 3; a++) {
+            ivec3 f1 = f;
+            f1[a] += 1;
+            if (f1.x >= MX || f1.y >= MY || f1.z >= MZ) continue;
+            float v1 = sphi(fidx(f1.x, f1.y, f1.z));
+            if ((v0 < 0.0) == (v1 < 0.0)) continue;
+            int b = (a + 1) % 3, d = (a + 2) % 3;
+            const ivec2 OFS[4] = ivec2[4](ivec2(-1, -1), ivec2(0, -1), ivec2(0, 0), ivec2(-1, 0));
+            bool ok = true;
+            uint vid[4];
+            [[unroll]] for (int q = 0; q < 4; q++) {
+                ivec3 cc = f;
+                cc[b] += OFS[q].x;
+                cc[d] += OFS[q].y;
+                if (cc.x < 0 || cc.y < 0 || cc.z < 0 || cc.x >= MX - 1 || cc.y >= MY - 1 || cc.z >= MZ - 1) {
+                    ok = false;
+                    break;
+                }
+                vid[q] = g_six[fidx(cc.x, cc.y, cc.z)];
+            }
+            if (!ok) continue;
+            if (MODE == SF_QUAD) {
+                uint qi = qbase + cnt;
+                if (qi < uint(pc.str.w))
+                    g_squad[qi] = v0 < 0.0 ? uvec4(vid[0], vid[1], vid[2], vid[3]) : uvec4(vid[3], vid[2], vid[1], vid[0]);
+            }
+            cnt++;
+        }
+        if (MODE == SF_QCOUNT) g_six[M + 1u + id] = cnt;
+    }
+}

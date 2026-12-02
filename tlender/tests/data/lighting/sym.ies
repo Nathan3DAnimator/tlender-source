@@ -1,0 +1,9 @@
+IESNA:LM-63-2002
+[TEST] Tlender synthetic profile (rotationally symmetric)
+[MANUFAC] Tlender
+TILT=NONE
+1 1000 1.0 9 1 1 2 0.1 0.1 0.0
+1.0 1.0 50
+0 22.5 45 67.5 90 112.5 135 157.5 180
+0
+1000 950 800 500 200 80 30 10 0

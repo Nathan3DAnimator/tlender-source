@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: Blinn (desenho próprio, tools/gen_maya_icons.py) -->
+  <circle cx="16" cy="16" r="12" fill="#6f86c8" stroke="#1b2430" stroke-width="1"/>
+  <ellipse cx="19.5" cy="20.5" rx="9" ry="7.5" fill="#3a4f8c" opacity="0.7"/>
+  <ellipse cx="11.5" cy="11" rx="3.6" ry="2.6" fill="#ffffff" opacity="0.85"/>
+  <circle cx="16" cy="16" r="12" fill="none" stroke="#1b2430" stroke-width="1"/>
+</svg>

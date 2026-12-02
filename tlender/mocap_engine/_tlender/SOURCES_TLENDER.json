@@ -1,0 +1,9 @@
+{
+  "upstream": "https://github.com/toyxyz/toyxyz_RGBMocap",
+  "license": "MIT (LICENSE); third_party/ com as licenças de cada componente (THIRD_PARTY_NOTICES.md)",
+  "commit": "43236959cb40356062f202940e5d959ffc64bfb1",
+  "commit_date": "2026-11-20",
+  "copied": "2026-11-20, arquivos versionados no git do RGB MoCap",
+  "left_out": ["docs/", "assets/fonts/", "unreal_plugin/", "developer-build/", "tests/", "third_party/ue5_mannequin/*.npz (EULA da Epic)"],
+  "tlender_changes": "nenhuma no código do RGB MoCap; o que é do Tlender fica em _tlender/"
+}

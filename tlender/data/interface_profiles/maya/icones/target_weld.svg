@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: soldar no alvo (desenho próprio, tools/gen_maya_icons.py) -->
+  <polyline points="4,26 12,12 26,8" fill="none" stroke="#1b2430" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="12" cy="12" r="2.4" fill="#f5c842" stroke="#1b2430" stroke-width="0.8"/>
+  <circle cx="26" cy="8" r="2.4" fill="#f08a2c" stroke="#1b2430" stroke-width="0.8"/>
+  <line x1="13" y1="11" x2="20.67" y2="9.16" stroke="#f08a2c" stroke-width="1.2" stroke-linecap="round"/><polygon points="23,8.6 21,10.56 20.33,7.76" fill="#f08a2c"/>
+  <circle cx="26" cy="8" r="4.5" fill="none" stroke="#e04848" stroke-width="1"/>
+</svg>

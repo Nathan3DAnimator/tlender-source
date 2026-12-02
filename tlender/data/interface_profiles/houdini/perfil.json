@@ -1,0 +1,33 @@
+// Houdini: S/T/R/E select, move, rotate, scale; H home, G frames the selection; Tab the Tab menu; W wireframe;
+// Space or Alt + mouse navigates (Space no longer plays: Ctrl+Up does).
+{
+  "codigo": "houdini", "nome": "Houdini", "versao": 1, "herda": "blender",
+  "sobre": "S/T/R/E ferramentas, H/G enquadrar, Tab adiciona, Espaço ou Alt + mouse navega.",
+  "tema": { "preset": "HOUDINI" },
+  "mouse": { "base": "houdini" },
+  // Só o que muda sobre os atalhos do perfil base: [ação, atalho, segundo atalho]. "" tira o atalho.
+  "teclas": [
+    ["TOOL_SELECT", "S"], ["TOOL_MOVE", "T"], ["TOOL_ROTATE", "R"], ["TOOL_SCALE", "E"], ["GRAB", ""],
+    ["ROTATE", ""], ["SCALE", ""], ["TOOLBAR", ""], ["EXTRUDE", "Ctrl+E"], ["EDGE_MENU", "Ctrl+Shift+E"],
+    ["VIEW_ALL", "H", "Home"], ["VIEW_SELECTED", "G", "KeypadDecimal"], ["HIDE", "Ctrl+H"], ["POSE_HIDE", "Ctrl+H"],
+    ["EDIT_HIDE", "Ctrl+H"], ["ADD_MENU", "Tab", "Shift+A"], ["TOGGLE_EDIT", "F8"], ["SHADING_WIRE_TOGGLE", "W", "Shift+Z"],
+    ["PLAY", "Ctrl+UpArrow"], ["REDO", "Ctrl+Y", "Ctrl+Shift+Z"]
+  ],
+  // Houdini's Build desktop: the Scene View on the left, the Parameters over the Network (the Outliner) on the right,
+  // the playbar along the bottom.
+  // "areas" é o texto de layout do screen.h; sem "areas" a aba usa as áreas padrão do tipo.
+  "janela": { "layouts": [
+    { "tipo": "LAYOUT", "nome": "Build", "areas": "R0.94(C0.6(VIEW_3D)(R0.48(PROPERTIES)(OUTLINER)))(TIMELINE)" },
+    { "tipo": "HARDSURFACE", "nome": "Modeling" },
+    { "tipo": "ANIMATION", "nome": "Animate" },
+    { "tipo": "SHADING", "nome": "Material Network", "areas": "R0.94(C0.6(VIEW_3D)(R0.48(PROPERTIES)(NODE_EDITOR)))(TIMELINE)" },
+    { "tipo": "LIGHTING", "nome": "Solaris" },
+    { "tipo": "SCULPT", "nome": "Sculpt" },
+    { "tipo": "UV", "nome": "UV" },
+    { "tipo": "TEXTURING", "nome": "Texturing" },
+    { "tipo": "RETOPO", "nome": "Retopology" },
+    { "tipo": "ANIMGRAPH", "nome": "KineFX" },
+    { "tipo": "COMPOSITING", "nome": "Copernicus" },
+    { "tipo": "VIDEO_EDITING", "nome": "Video Editing" }
+  ] }
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: deslizar vértice (desenho próprio, tools/gen_maya_icons.py) -->
+  <polyline points="3,26 16,18 29,26" fill="none" stroke="#1b2430" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="16" y1="18" x2="16" y2="5" stroke="#1b2430" stroke-width="1.2" stroke-linecap="round"/>
+  <circle cx="16" cy="18" r="2.6" fill="#f5c842" stroke="#1b2430" stroke-width="0.8"/>
+  <line x1="16" y1="21" x2="9.6" y2="21" stroke="#f2f2f2" stroke-width="1.2" stroke-linecap="round"/><polygon points="7,21 9.6,19.44 9.6,22.56" fill="#f2f2f2"/><line x1="16" y1="21" x2="22.4" y2="21" stroke="#f2f2f2" stroke-width="1.2" stroke-linecap="round"/><polygon points="25,21 22.4,22.56 22.4,19.44" fill="#f2f2f2"/>
+</svg>

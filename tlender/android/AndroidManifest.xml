@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tlender Mobile. versionCode/versionName come from android/VERSION (android/build_apk.ps1 passes them to aapt2). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.tlender.mobile">
+
+    <!-- Vulkan 1.2 (the viewport and the GPU renders) -->
+    <uses-feature android:name="android.hardware.vulkan.version" android:version="0x402000" android:required="true" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen.multitouch.distinct" android:required="false" />
+    <!-- reports, suggestions and the update check (GitHub through the Tlender relay) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- the updater opens the downloaded APK in the system's package installer (ApkProvider) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- mocap by video (MC1): the phone films for the PC (Camera2), its files and preview go over Wi-Fi -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- the virtual camera's position (ARCore, optional): the app sees the "Google Play Services for AR" app and the
+         Play Store to send the user there (ARCore's own manifest, merged here by hand) -->
+    <queries>
+        <package android:name="com.google.ar.core" />
+        <package android:name="com.android.vending" />
+    </queries>
+
+    <application
+        android:label="Tlender"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:hasCode="true"
+        android:extractNativeLibs="true"
+        android:largeHeap="true"
+        android:resizeableActivity="true"
+        android:appCategory="productivity"
+        android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <!-- ARCore is optional: the virtual camera works without it (rotation only) -->
+        <meta-data android:name="com.google.ar.core" android:value="optional" />
+        <meta-data android:name="com.google.ar.core.min_apk_version" android:value="262070000" />
+        <!-- ARCore checks that the app declares its install screen (its own manifest, merged here by hand); the
+             Tlender never opens it: without ARCore it sends the user to the Play Store -->
+        <activity
+            android:name="com.google.ar.core.InstallActivity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@android:style/Theme.Material.Light.Dialog.Alert" />
+
+        <!-- #170: starts the app again in a new process when Android makes a second activity while the native side of
+             the first still runs (RestartActivity.java); a process of its own, no window of its own to speak of -->
+        <activity
+            android:name=".RestartActivity"
+            android:process=":restart"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
+            android:name=".TlenderActivity"
+            android:label="Tlender"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="fullUser"
+            android:windowSoftInputMode="adjustNothing|stateHidden"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection|colorMode|touchscreen|mcc|mnc|fontWeightAdjustment">
+            <meta-data android:name="android.app.lib_name" android:value="tlender" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- mocap by video (MC11): the QR code of the PC's Mocap tab opens the app as a camera of that PC -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tlender" android:host="mocap" />
+            </intent-filter>
+        </activity>
+        <provider
+            android:name=".ApkProvider"
+            android:authorities="com.tlender.mobile.apk"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

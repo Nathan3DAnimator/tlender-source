@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: separar (desenho próprio, tools/gen_maya_icons.py) -->
+  <polygon points="3,16.5 9,19.5 9,26.5 3,23.5" fill="#8db4d6" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/><polygon points="9,19.5 15,16.5 15,23.5 9,26.5" fill="#5b84ab" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/><polygon points="9,13.5 15,16.5 9,19.5 3,16.5" fill="#c4dbef" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="17,9.5 23,12.5 23,19.5 17,16.5" fill="#8db4d6" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/><polygon points="23,12.5 29,9.5 29,16.5 23,19.5" fill="#5b84ab" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/><polygon points="23,6.5 29,9.5 23,12.5 17,9.5" fill="#c4dbef" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <line x1="16" y1="16.5" x2="14.84" y2="15.54" stroke="#f08a2c" stroke-width="1.2" stroke-linecap="round"/><polygon points="13,14 15.77,14.43 13.92,16.64" fill="#f08a2c"/><line x1="16" y1="16.5" x2="17.16" y2="17.46" stroke="#f08a2c" stroke-width="1.2" stroke-linecap="round"/><polygon points="19,19 16.23,18.57 18.08,16.36" fill="#f08a2c"/>
+</svg>

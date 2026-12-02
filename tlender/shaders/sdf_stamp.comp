@@ -1,0 +1,57 @@
+#version 450
+// The GPU colliders (src/sdf_gpu.h) written into the solid grids of a staggered solver, on the GPU (the liquid's:
+// liquid_common.glsl's g_src / g_sphi / g_svel, one index per node: a cell and its three lower faces): the distance
+// at the cell centers, the solid bit of the cells whose center is inside, and the surface's velocity on the faces of
+// the solid cells. Runs after the solver uploaded the grids of what it voxelized on the CPU (the two add up).
+layout(local_size_x = 64) in;
+
+layout(std430, set = 0, binding = 0) readonly buffer SdfSet { float g_sdf[]; };
+layout(std430, set = 0, binding = 1) buffer BSRC { uint g_src[]; };    // bit 0 solid
+layout(std430, set = 0, binding = 2) buffer BSPHI { float g_sphi[]; }; // the solids' distance (m)
+layout(std430, set = 0, binding = 3) buffer BSVEL { vec4 g_svel[]; };  // the solids' face velocities
+
+layout(push_constant) uniform PC {
+    ivec4 dims; // nx, ny, nz (cells), nodes
+    ivec4 str;  // sx, sy (node strides), unused
+    vec4 oh;    // origin xyz, h
+} pc;
+
+#define SDF_F(i) g_sdf[i]
+#include "sdf_sample.glsl"
+
+bool cell_solid(ivec3 c, out vec3 vel, out float d) {
+    vel = vec3(0.0);
+    d = 1e30;
+    if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, pc.dims.xyz))) return false;
+    vec3 p = pc.oh.xyz + (vec3(c) + 0.5) * pc.oh.w;
+    vec3 n;
+    float fr;
+    return sdf_sample(p, d, vel, n, fr) && d < 0.0;
+}
+
+void main() {
+    uint id = gl_GlobalInvocationID.x;
+    if (id >= uint(pc.dims.w)) return;
+    ivec3 c = ivec3(int(id) % pc.str.x, (int(id) / pc.str.x) % pc.str.y, int(id) / (pc.str.x * pc.str.y));
+    vec3 vel;
+    float d;
+    bool solid = cell_solid(c, vel, d);
+    if (all(lessThan(c, pc.dims.xyz))) {
+        if (d < g_sphi[id]) g_sphi[id] = d;
+        if (solid) g_src[id] |= 1u;
+    }
+    // the three lower faces of this node: solid when this cell or the one below along the axis is
+    vec4 sv = g_svel[id];
+    for (int a = 0; a < 3; a++) {
+        if (solid) {
+            sv[a] = vel[a];
+            continue;
+        }
+        ivec3 lo = c;
+        lo[a] -= 1;
+        vec3 lv;
+        float ld;
+        if (cell_solid(lo, lv, ld)) sv[a] = lv[a];
+    }
+    g_svel[id] = sv;
+}

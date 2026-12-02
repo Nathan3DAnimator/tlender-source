@@ -1,0 +1,1036 @@
+{
+"blender": "5.1.2",
+"file": "skel.usdc",
+"stage": {
+"upAxis": "Z",
+"metersPerUnit": 1.0,
+"startTimeCode": 0.0,
+"endTimeCode": 8.0,
+"timeCodesPerSecond": 24.0,
+"framesPerSecond": 24.0,
+"defaultPrim": "Char"
+},
+"prims": [
+{
+"path": "/Char",
+"type": "SkelRoot",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"SkelBindingAPI"
+],
+"attrs": {},
+"rels": {
+"skel:animationSource": [
+"/Char/Skel/Anim"
+],
+"skel:skeleton": [
+"/Char/Skel"
+]
+},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"4.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"8.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"4.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"8.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Char/Skel",
+"type": "Skeleton",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"bindTransforms": {
+"type": "matrix4d[]",
+"variability": "VariabilityUniform",
+"value": [
+[
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+-1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+1.0
+],
+[
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+-1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+2.0,
+1.0
+],
+[
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+-1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+3.0,
+1.0
+],
+[
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+-1.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.5,
+0.0,
+1.0,
+1.0
+]
+]
+},
+"joints": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"hip",
+"hip/spine",
+"hip/spine/head",
+"hip/leg"
+]
+},
+"restTransforms": {
+"type": "matrix4d[]",
+"variability": "VariabilityUniform",
+"value": [
+[
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+-1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+1.0
+],
+[
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+1.0,
+0.0,
+1.0
+],
+[
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+1.0,
+0.0,
+1.0
+],
+[
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+-1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+-1.0,
+0.0,
+0.5,
+0.0,
+0.0,
+1.0
+]
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"4.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"8.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"4.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"8.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Char/Skel/Anim",
+"type": "SkelAnimation",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"joints": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"hip/spine",
+"hip"
+]
+},
+"rotations": {
+"type": "quatf[]",
+"variability": "VariabilityVarying",
+"samples": {
+"0.0": [
+[
+1.0,
+0.0,
+0.0,
+0.0
+],
+[
+1.0,
+0.0,
+0.0,
+0.0
+]
+],
+"4.0": [
+[
+0.965926,
+0.258819,
+0.0,
+0.0
+],
+[
+0.991445,
+0.0,
+0.0,
+0.130526
+]
+],
+"8.0": [
+[
+0.866025,
+0.5,
+0.0,
+0.0
+],
+[
+1.0,
+0.0,
+0.0,
+0.0
+]
+]
+}
+},
+"scales": {
+"type": "half3[]",
+"variability": "VariabilityVarying",
+"samples": {
+"0.0": [
+[
+1.0,
+1.0,
+1.0
+],
+[
+1.0,
+1.0,
+1.0
+]
+],
+"8.0": [
+[
+1.0,
+1.5,
+1.0
+],
+[
+1.0,
+1.0,
+1.0
+]
+]
+}
+},
+"translations": {
+"type": "float3[]",
+"variability": "VariabilityVarying",
+"value": [
+[
+0.0,
+1.0,
+0.0
+],
+[
+0.0,
+0.0,
+1.0
+]
+]
+}
+},
+"rels": {}
+},
+{
+"path": "/Char/Body",
+"type": "Mesh",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"SkelBindingAPI"
+],
+"attrs": {
+"faceVertexCounts": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+4,
+4,
+4
+]
+},
+"faceVertexIndices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+0,
+1,
+3,
+2,
+2,
+3,
+5,
+4,
+4,
+5,
+7,
+6
+]
+},
+"points": {
+"type": "point3f[]",
+"variability": "VariabilityVarying",
+"value": [
+[
+-0.2,
+0.0,
+0.5
+],
+[
+0.2,
+0.0,
+0.5
+],
+[
+-0.2,
+0.0,
+1.5
+],
+[
+0.2,
+0.0,
+1.5
+],
+[
+-0.2,
+0.0,
+2.5
+],
+[
+0.2,
+0.0,
+2.5
+],
+[
+-0.2,
+0.0,
+3.5
+],
+[
+0.2,
+0.0,
+3.5
+]
+]
+},
+"primvars:skel:geomBindTransform": {
+"type": "matrix4d",
+"variability": "VariabilityVarying",
+"value": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"primvars:skel:jointIndices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"interpolation": "vertex",
+"elementSize": 2,
+"value": [
+1,
+0,
+1,
+0,
+1,
+2,
+1,
+2,
+2,
+0,
+2,
+0,
+0,
+2,
+0,
+2
+]
+},
+"primvars:skel:jointWeights": {
+"type": "float[]",
+"variability": "VariabilityVarying",
+"interpolation": "vertex",
+"elementSize": 2,
+"value": [
+1.0,
+0.0,
+1.0,
+0.0,
+0.5,
+0.5,
+0.5,
+0.5,
+0.7,
+0.3,
+0.7,
+0.3,
+1.0,
+0.0,
+1.0,
+0.0
+]
+},
+"skel:joints": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"hip/spine/head",
+"hip",
+"hip/spine"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"4.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"8.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"4.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"8.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Char/Hat",
+"type": "Mesh",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"SkelBindingAPI"
+],
+"attrs": {
+"faceVertexCounts": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+3
+]
+},
+"faceVertexIndices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+0,
+1,
+2
+]
+},
+"points": {
+"type": "point3f[]",
+"variability": "VariabilityVarying",
+"value": [
+[
+-0.3,
+0.0,
+0.0
+],
+[
+0.3,
+0.0,
+0.0
+],
+[
+0.0,
+0.0,
+0.4
+]
+]
+},
+"primvars:skel:geomBindTransform": {
+"type": "matrix4d",
+"variability": "VariabilityVarying",
+"value": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+3.6,
+1.0
+]
+},
+"primvars:skel:jointIndices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"interpolation": "constant",
+"elementSize": 1,
+"value": [
+2
+]
+},
+"primvars:skel:jointWeights": {
+"type": "float[]",
+"variability": "VariabilityVarying",
+"interpolation": "constant",
+"elementSize": 1,
+"value": [
+1.0
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"4.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"8.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"4.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+],
+"8.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+}
+]
+}

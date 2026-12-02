@@ -1,0 +1,1718 @@
+{
+ "materials": {
+  "MatProps": {
+   "props": {
+    "acabamento": "fosco",
+    "acabamento@ui": {
+     "default": "",
+     "subtype": "NONE"
+    },
+    "fator": {
+     "_f": 0.75
+    },
+    "fator@ui": {
+     "default": 0.0,
+     "max": 3.4028234663852886e+38,
+     "min": -3.4028234663852886e+38,
+     "precision": 3,
+     "soft_max": 3.4028234663852886e+38,
+     "soft_min": -3.4028234663852886e+38,
+     "step": 1.0,
+     "subtype": "NONE"
+    }
+   }
+  }
+ },
+ "objects": {
+  "ArrayCurva": {
+   "constraints": [],
+   "eval": {
+    "edges": 96,
+    "faces": 48,
+    "verts": 64
+   },
+   "instance_collection": null,
+   "instance_type": "NONE",
+   "mesh": {
+    "attribute_sums": {
+     "sharp_face": 6.0
+    },
+    "attributes": {
+     "sharp_face": "FACE:BOOLEAN"
+    },
+    "color_attributes": [],
+    "corner_normal_sum": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "corner_normals": [
+     [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "custom_normals": false,
+    "edges": 12,
+    "faces": 6,
+    "loops": 24,
+    "loose_edges": 0,
+    "props": {},
+    "uv_active_render": null,
+    "uv_layers": [],
+    "uv_sums": {},
+    "verts": 8
+   },
+   "modifiers": [
+    {
+     "constant_offset_displace": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "count": 2,
+     "curve": "ID:CurvaArray",
+     "end_cap": null,
+     "fit_length": 0.0,
+     "fit_type": "FIT_CURVE",
+     "merge_threshold": 0.01,
+     "name": "Array",
+     "offset_object": null,
+     "offset_u": 0.0,
+     "offset_v": 0.0,
+     "relative_offset_displace": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "show_render": true,
+     "show_viewport": true,
+     "start_cap": null,
+     "type": "ARRAY",
+     "use_constant_offset": false,
+     "use_merge_vertices": false,
+     "use_merge_vertices_cap": false,
+     "use_object_offset": false,
+     "use_relative_offset": true
+    }
+   ],
+   "parent": null,
+   "parent_bone": "",
+   "parent_type": "OBJECT",
+   "props": {},
+   "type": "MESH"
+  },
+  "CurvaArray": {
+   "constraints": [],
+   "curve": {
+    "bevel_depth": 0.0,
+    "dimensions": "3D",
+    "extrude": 0.0,
+    "splines": 1,
+    "use_path": false
+   },
+   "instance_collection": null,
+   "instance_type": "NONE",
+   "modifiers": [],
+   "parent": null,
+   "parent_bone": "",
+   "parent_type": "OBJECT",
+   "props": {},
+   "type": "CURVE"
+  },
+  "Fios": {
+   "constraints": [],
+   "instance_collection": null,
+   "instance_type": "NONE",
+   "mesh": {
+    "attribute_sums": {
+     "sharp_face": 1.0
+    },
+    "attributes": {
+     "sharp_face": "FACE:BOOLEAN"
+    },
+    "color_attributes": [],
+    "corner_normal_sum": [
+     0.0,
+     0.0,
+     4.0
+    ],
+    "corner_normals": [
+     [
+      0.0,
+      0.0,
+      1.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "custom_normals": false,
+    "edges": 6,
+    "faces": 1,
+    "loops": 4,
+    "loose_edges": 2,
+    "props": {},
+    "uv_active_render": null,
+    "uv_layers": [],
+    "uv_sums": {},
+    "verts": 6
+   },
+   "modifiers": [],
+   "parent": null,
+   "parent_bone": "",
+   "parent_type": "OBJECT",
+   "props": {},
+   "type": "MESH"
+  },
+  "Normals": {
+   "constraints": [],
+   "instance_collection": null,
+   "instance_type": "NONE",
+   "mesh": {
+    "attribute_sums": {
+     "Cor": [
+      11.489787,
+      12.069275,
+      12.489787,
+      24.0
+     ],
+     "CorPonto": [
+      2.0,
+      3.5,
+      6.0,
+      4.0
+     ],
+     "dir": [
+      276.0,
+      -276.0,
+      12.0
+     ],
+     "grupo_face": 33.0,
+     "marca": 4.0,
+     "peso": 3.5,
+     "uv_de_ponto": [
+      28.0,
+      56.0
+     ],
+     "vinco": 6.6
+    },
+    "attributes": {
+     "Cor": "CORNER:BYTE_COLOR",
+     "CorPonto": "POINT:FLOAT_COLOR",
+     "UVSegundo": "CORNER:FLOAT2",
+     "UVTerceiro": "CORNER:FLOAT2",
+     "custom_normal": "CORNER:INT16_2D",
+     "dir": "CORNER:FLOAT_VECTOR",
+     "grupo_face": "FACE:INT",
+     "marca": "EDGE:BOOLEAN",
+     "peso": "POINT:FLOAT",
+     "uv_de_ponto": "POINT:FLOAT2",
+     "vinco": "EDGE:FLOAT"
+    },
+    "color_attributes": [
+     "CorPonto",
+     "Cor"
+    ],
+    "corner_normal_sum": [
+     4.04,
+     0.0,
+     11.76
+    ],
+    "corner_normals": [
+     [
+      -0.447,
+      -0.894,
+      0.0
+     ],
+     [
+      -0.05,
+      -0.099,
+      0.994
+     ],
+     [
+      -0.05,
+      0.099,
+      0.994
+     ],
+     [
+      -0.447,
+      0.894,
+      0.0
+     ],
+     [
+      -0.447,
+      0.894,
+      0.0
+     ],
+     [
+      -0.05,
+      0.099,
+      0.994
+     ],
+     [
+      0.241,
+      0.097,
+      0.966
+     ],
+     [
+      0.929,
+      0.371,
+      0.0
+     ],
+     [
+      0.929,
+      0.371,
+      0.0
+     ],
+     [
+      0.241,
+      0.097,
+      0.966
+     ],
+     [
+      0.241,
+      -0.097,
+      0.966
+     ],
+     [
+      0.928,
+      -0.371,
+      0.0
+     ],
+     [
+      0.928,
+      -0.371,
+      0.0
+     ],
+     [
+      0.241,
+      -0.097,
+      0.966
+     ],
+     [
+      -0.05,
+      -0.099,
+      0.994
+     ],
+     [
+      -0.447,
+      -0.894,
+      0.0
+     ],
+     [
+      -0.447,
+      0.894,
+      0.0
+     ],
+     [
+      0.929,
+      0.371,
+      0.0
+     ],
+     [
+      0.928,
+      -0.371,
+      0.0
+     ],
+     [
+      -0.447,
+      -0.894,
+      0.0
+     ],
+     [
+      0.241,
+      0.097,
+      0.966
+     ],
+     [
+      -0.05,
+      0.099,
+      0.994
+     ],
+     [
+      -0.05,
+      -0.099,
+      0.994
+     ],
+     [
+      0.241,
+      -0.097,
+      0.966
+     ]
+    ],
+    "custom_normals": true,
+    "edges": 12,
+    "faces": 6,
+    "loops": 24,
+    "loose_edges": 0,
+    "props": {},
+    "uv_active_render": "UVSegundo",
+    "uv_layers": [
+     "UVSegundo",
+     "UVTerceiro"
+    ],
+    "uv_sums": {
+     "UVSegundo": [
+      27.6,
+      10.2
+     ],
+     "UVTerceiro": [
+      27.6,
+      10.2
+     ]
+    },
+    "verts": 8
+   },
+   "modifiers": [],
+   "parent": null,
+   "parent_bone": "",
+   "parent_type": "OBJECT",
+   "props": {},
+   "type": "MESH"
+  },
+  "Props": {
+   "constraints": [],
+   "instance_collection": null,
+   "instance_type": "NONE",
+   "mesh": {
+    "attribute_sums": {
+     "sharp_face": 6.0
+    },
+    "attributes": {
+     "sharp_face": "FACE:BOOLEAN"
+    },
+    "color_attributes": [],
+    "corner_normal_sum": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "corner_normals": [
+     [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "custom_normals": false,
+    "edges": 12,
+    "faces": 6,
+    "loops": 24,
+    "loose_edges": 0,
+    "props": {
+     "dado_da_malha": {
+      "_group": {
+       "nome": "malha",
+       "x": 2
+      }
+     }
+    },
+    "uv_active_render": null,
+    "uv_layers": [],
+    "uv_sums": {},
+    "verts": 8
+   },
+   "modifiers": [],
+   "parent": null,
+   "parent_bone": "",
+   "parent_type": "OBJECT",
+   "props": {
+    "_oculta": 3,
+    "_oculta@ui": {
+     "default": 0,
+     "max": 2147483647,
+     "min": -2147483648,
+     "soft_max": 2147483647,
+     "soft_min": -2147483648,
+     "step": 1,
+     "subtype": "NONE"
+    },
+    "alvo": {
+     "_id": "Object:Target"
+    },
+    "alvo@ui": {
+     "id_type": "OBJECT",
+     "subtype": "NONE"
+    },
+    "bools": {
+     "_array": [
+      true,
+      false,
+      true
+     ],
+     "_tc": "b"
+    },
+    "bools@ui": {
+     "default": false,
+     "subtype": "NONE"
+    },
+    "bytes": {
+     "_bytes": "0001fe"
+    },
+    "bytes@ui": {
+     "default": "",
+     "subtype": "NONE"
+    },
+    "duplo": {
+     "_f": 0.1
+    },
+    "duplo@ui": {
+     "default": 0.0,
+     "max": 3.4028234663852886e+38,
+     "min": -3.4028234663852886e+38,
+     "precision": 3,
+     "soft_max": 3.4028234663852886e+38,
+     "soft_min": -3.4028234663852886e+38,
+     "step": 1.0,
+     "subtype": "NONE"
+    },
+    "floats": {
+     "_array": [
+      0.5,
+      1.25,
+      -3.0
+     ],
+     "_tc": "d"
+    },
+    "floats@ui": {
+     "default": 0.0,
+     "description": "Três números",
+     "max": 5.0,
+     "min": -5.0,
+     "precision": 3,
+     "soft_max": 2.0,
+     "soft_min": -1.0,
+     "step": 1.0,
+     "subtype": "NONE"
+    },
+    "grande": 1073741831,
+    "grande@ui": {
+     "default": 0,
+     "max": 2147483647,
+     "min": -2147483648,
+     "soft_max": 2147483647,
+     "soft_min": -2147483648,
+     "step": 1,
+     "subtype": "NONE"
+    },
+    "grupo": {
+     "_group": {
+      "b": true,
+      "x": 1,
+      "y": {
+       "_group": {
+        "w": {
+         "_array": [
+          1.0,
+          2.0
+         ],
+         "_tc": "d"
+        },
+        "z": "fundo"
+       }
+      }
+     }
+    },
+    "inteiro": 5,
+    "inteiro@ui": {
+     "default": 0,
+     "description": "Um inteiro",
+     "max": 10,
+     "min": 0,
+     "soft_max": 10,
+     "soft_min": 0,
+     "step": 1,
+     "subtype": "NONE"
+    },
+    "ints": {
+     "_array": [
+      1,
+      -2,
+      3
+     ],
+     "_tc": "i"
+    },
+    "ints@ui": {
+     "default": 0,
+     "max": 2147483647,
+     "min": -2147483648,
+     "soft_max": 2147483647,
+     "soft_min": -2147483648,
+     "step": 1,
+     "subtype": "NONE"
+    },
+    "lista": {
+     "_list": [
+      {
+       "_group": {
+        "a": 1
+       }
+      },
+      {
+       "_group": {
+        "a": 2,
+        "s": "dois"
+       }
+      },
+      {
+       "_group": {}
+      }
+     ]
+    },
+    "sys:tl_addon": "do add-on",
+    "texto": "ação: \"aspas\" e \\barra",
+    "texto@ui": {
+     "default": "",
+     "description": "Um texto",
+     "subtype": "NONE"
+    },
+    "vazio": "",
+    "vazio@ui": {
+     "default": "",
+     "subtype": "NONE"
+    }
+   },
+   "type": "MESH"
+  },
+  "Rig": {
+   "bone_props": {
+    "Bone": {
+     "do_osso": 3,
+     "do_osso@ui": {
+      "default": 0,
+      "max": 2147483647,
+      "min": -2147483648,
+      "soft_max": 2147483647,
+      "soft_min": -2147483648,
+      "step": 1,
+      "subtype": "NONE"
+     }
+    }
+   },
+   "constraints": [],
+   "data_props": {
+    "da_armature": "dados",
+    "da_armature@ui": {
+     "default": "",
+     "subtype": "NONE"
+    }
+   },
+   "instance_collection": null,
+   "instance_type": "NONE",
+   "modifiers": [],
+   "parent": null,
+   "parent_bone": "",
+   "parent_type": "OBJECT",
+   "pose_bones": {
+    "Bone": {
+     "pose_matrix": [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -1.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "props": {
+      "cor": {
+       "_array": [
+        1.0,
+        0.5,
+        0.25
+       ],
+       "_tc": "d"
+      },
+      "cor@ui": {
+       "default": 0.0,
+       "max": 3.4028234663852886e+38,
+       "min": -3.4028234663852886e+38,
+       "precision": 3,
+       "soft_max": 3.4028234663852886e+38,
+       "soft_min": -3.4028234663852886e+38,
+       "step": 1.0,
+       "subtype": "NONE"
+      },
+      "ik_fk": {
+       "_f": 1.0
+      },
+      "ik_fk@ui": {
+       "default": 0.0,
+       "description": "IK/FK",
+       "max": 1.0,
+       "min": 0.0,
+       "precision": 2,
+       "soft_max": 1.0,
+       "soft_min": 0.0,
+       "step": 0.1,
+       "subtype": "NONE"
+      },
+      "modo": 1,
+      "modo@ui": {
+       "default": 0,
+       "items": [
+        [
+         "A",
+         "Primeiro",
+         "o primeiro",
+         0,
+         0
+        ],
+        [
+         "B",
+         "Segundo",
+         "",
+         0,
+         1
+        ]
+       ],
+       "max": 2147483647,
+       "min": -2147483648,
+       "soft_max": 2147483647,
+       "soft_min": -2147483648,
+       "step": 1,
+       "subtype": "NONE"
+      },
+      "rigify_parameters": {
+       "_group": {
+        "fk_coll_refs": {
+         "_list": [
+          {
+           "_group": {
+            "name": "FK",
+            "uid": 1234567891
+           }
+          }
+         ]
+        },
+        "make_control": true,
+        "rotation_axis": "automatic",
+        "segments": 2
+       }
+      },
+      "rigify_type": "limbs.super_limb",
+      "rigify_type@ui": {
+       "default": "",
+       "subtype": "NONE"
+      }
+     }
+    },
+    "Bone.001": {
+     "constraints": [
+      {
+       "active": true,
+       "enabled": true,
+       "influence": 1.0,
+       "mute": false,
+       "owner_space": "WORLD",
+       "power": 1.0,
+       "space_object": null,
+       "space_subtarget": "",
+       "subtarget": "Bone",
+       "target": "ID:Rig",
+       "target_space": "WORLD",
+       "type": "COPY_SCALE",
+       "use_add": true,
+       "use_make_uniform": false,
+       "use_offset": false,
+       "use_x": true,
+       "use_y": true,
+       "use_z": true
+      },
+      {
+       "active": false,
+       "enabled": true,
+       "euler_order": "AUTO",
+       "influence": 1.0,
+       "max_x": 0.0,
+       "max_y": 0.0,
+       "max_z": 0.0,
+       "min_x": 0.0,
+       "min_y": 0.0,
+       "min_z": 0.0,
+       "mute": false,
+       "owner_space": "WORLD",
+       "space_object": null,
+       "space_subtarget": "",
+       "target_space": "WORLD",
+       "type": "LIMIT_ROTATION",
+       "use_legacy_behavior": false,
+       "use_limit_x": true,
+       "use_limit_y": false,
+       "use_limit_z": false,
+       "use_transform_limit": false
+      }
+     ],
+     "pose_matrix": [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "props": {
+      "peso": {
+       "_f": 0.25
+      },
+      "peso@ui": {
+       "default": 0.0,
+       "max": 3.4028234663852886e+38,
+       "min": -3.4028234663852886e+38,
+       "precision": 3,
+       "soft_max": 3.4028234663852886e+38,
+       "soft_min": -3.4028234663852886e+38,
+       "step": 1.0,
+       "subtype": "NONE"
+      }
+     }
+    },
+    "Goal": {
+     "constraints": [
+      {
+       "active": true,
+       "distance": 0.7,
+       "enabled": true,
+       "head_tail": 0.0,
+       "influence": 1.0,
+       "limit_mode": "LIMITDIST_INSIDE",
+       "mute": false,
+       "owner_space": "CUSTOM",
+       "space_object": "ID:Rig",
+       "space_subtarget": "Space",
+       "subtarget": "Space",
+       "target": "ID:Rig",
+       "target_space": "CUSTOM",
+       "type": "LIMIT_DISTANCE",
+       "use_bbone_shape": false,
+       "use_transform_limit": false
+      }
+     ],
+     "pose_matrix": [
+      1.0,
+      0.0,
+      0.0,
+      1.516902,
+      0.0,
+      0.0,
+      -1.0,
+      0.516902,
+      0.0,
+      1.0,
+      -0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "props": {}
+    },
+    "Moved": {
+     "constraints": [
+      {
+       "active": true,
+       "enabled": true,
+       "head_tail": 0.0,
+       "influence": 1.0,
+       "invert_x": false,
+       "invert_y": false,
+       "invert_z": false,
+       "mute": false,
+       "owner_space": "CUSTOM",
+       "space_object": "ID:Rig",
+       "space_subtarget": "Space",
+       "subtarget": "Goal",
+       "target": "ID:Rig",
+       "target_space": "CUSTOM",
+       "type": "COPY_LOCATION",
+       "use_bbone_shape": false,
+       "use_offset": false,
+       "use_x": true,
+       "use_y": false,
+       "use_z": true
+      }
+     ],
+     "pose_matrix": [
+      1.0,
+      0.0,
+      0.0,
+      1.566045,
+      0.0,
+      0.0,
+      -1.0,
+      0.544836,
+      0.0,
+      1.0,
+      -0.0,
+      -0.078144,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "props": {}
+    },
+    "Space": {
+     "pose_matrix": [
+      1.290134,
+      -0.407629,
+      -0.029858,
+      1.0,
+      -0.298004,
+      -0.231704,
+      -1.123552,
+      0.0,
+      0.704803,
+      0.648191,
+      -0.420404,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ],
+     "props": {}
+    }
+   },
+   "props": {
+    "rig_id": "abc123",
+    "rig_id@ui": {
+     "default": "",
+     "subtype": "NONE"
+    },
+    "rig_ui": {
+     "_id": "Text:rig_ui.py"
+    },
+    "rig_ui@ui": {
+     "id_type": "TEXT",
+     "subtype": "NONE"
+    },
+    "vazia": {
+     "_f": 1.5
+    },
+    "vazia@ui": {
+     "default": 0.0,
+     "description": "",
+     "max": 3.4028234663852886e+38,
+     "min": -3.4028234663852886e+38,
+     "precision": 3,
+     "soft_max": 3.4028234663852886e+38,
+     "soft_min": -3.4028234663852886e+38,
+     "step": 1.0,
+     "subtype": "NONE"
+    }
+   },
+   "type": "ARMATURE"
+  },
+  "Split": {
+   "constraints": [],
+   "eval": {
+    "edges": 24,
+    "faces": 6,
+    "verts": 24
+   },
+   "instance_collection": null,
+   "instance_type": "NONE",
+   "mesh": {
+    "attribute_sums": {
+     "bevel_weight_edge": 1.0,
+     "crease_edge": 3.0,
+     "material_index": 3.0,
+     "sharp_edge": 1.0
+    },
+    "attributes": {
+     "bevel_weight_edge": "EDGE:FLOAT",
+     "crease_edge": "EDGE:FLOAT",
+     "material_index": "FACE:INT",
+     "sharp_edge": "EDGE:BOOLEAN"
+    },
+    "color_attributes": [],
+    "corner_normal_sum": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "corner_normals": [
+     [
+      -0.577,
+      -0.577,
+      -0.577
+     ],
+     [
+      -0.577,
+      -0.577,
+      0.577
+     ],
+     [
+      -0.577,
+      0.577,
+      0.577
+     ],
+     [
+      -0.577,
+      0.577,
+      -0.577
+     ],
+     [
+      -0.577,
+      0.577,
+      -0.577
+     ],
+     [
+      -0.577,
+      0.577,
+      0.577
+     ],
+     [
+      0.577,
+      0.577,
+      0.577
+     ],
+     [
+      0.577,
+      0.577,
+      -0.577
+     ],
+     [
+      0.577,
+      0.577,
+      -0.577
+     ],
+     [
+      0.577,
+      0.577,
+      0.577
+     ],
+     [
+      0.577,
+      -0.577,
+      0.577
+     ],
+     [
+      0.577,
+      -0.577,
+      -0.577
+     ],
+     [
+      0.577,
+      -0.577,
+      -0.577
+     ],
+     [
+      0.577,
+      -0.577,
+      0.577
+     ],
+     [
+      -0.577,
+      -0.577,
+      0.577
+     ],
+     [
+      -0.577,
+      -0.577,
+      -0.577
+     ],
+     [
+      -0.577,
+      0.577,
+      -0.577
+     ],
+     [
+      0.577,
+      0.577,
+      -0.577
+     ],
+     [
+      0.577,
+      -0.577,
+      -0.577
+     ],
+     [
+      -0.577,
+      -0.577,
+      -0.577
+     ],
+     [
+      0.577,
+      0.577,
+      0.577
+     ],
+     [
+      -0.577,
+      0.577,
+      0.577
+     ],
+     [
+      -0.577,
+      -0.577,
+      0.577
+     ],
+     [
+      0.577,
+      -0.577,
+      0.577
+     ]
+    ],
+    "custom_normals": false,
+    "edges": 12,
+    "faces": 6,
+    "loops": 24,
+    "loose_edges": 0,
+    "props": {},
+    "uv_active_render": null,
+    "uv_layers": [],
+    "uv_sums": {},
+    "verts": 8
+   },
+   "modifiers": [
+    {
+     "name": "EdgeSplit",
+     "show_render": true,
+     "show_viewport": true,
+     "split_angle": 0.698132,
+     "type": "EDGE_SPLIT",
+     "use_edge_angle": true,
+     "use_edge_sharp": true
+    }
+   ],
+   "parent": null,
+   "parent_bone": "",
+   "parent_type": "OBJECT",
+   "props": {},
+   "type": "MESH"
+  },
+  "SplitAngle": {
+   "constraints": [],
+   "eval": {
+    "edges": 24,
+    "faces": 6,
+    "verts": 24
+   },
+   "instance_collection": null,
+   "instance_type": "NONE",
+   "mesh": {
+    "attribute_sums": {
+     "sharp_face": 6.0
+    },
+    "attributes": {
+     "sharp_face": "FACE:BOOLEAN"
+    },
+    "color_attributes": [],
+    "corner_normal_sum": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "corner_normals": [
+     [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "custom_normals": false,
+    "edges": 12,
+    "faces": 6,
+    "loops": 24,
+    "loose_edges": 0,
+    "props": {},
+    "uv_active_render": null,
+    "uv_layers": [],
+    "uv_sums": {},
+    "verts": 8
+   },
+   "modifiers": [
+    {
+     "name": "EdgeSplit",
+     "show_render": true,
+     "show_viewport": true,
+     "split_angle": 0.174533,
+     "type": "EDGE_SPLIT",
+     "use_edge_angle": true,
+     "use_edge_sharp": false
+    }
+   ],
+   "parent": null,
+   "parent_bone": "",
+   "parent_type": "OBJECT",
+   "props": {},
+   "type": "MESH"
+  },
+  "Target": {
+   "constraints": [],
+   "instance_collection": null,
+   "instance_type": "NONE",
+   "mesh": {
+    "attribute_sums": {
+     "sharp_face": 6.0
+    },
+    "attributes": {
+     "sharp_face": "FACE:BOOLEAN"
+    },
+    "color_attributes": [],
+    "corner_normal_sum": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "corner_normals": [
+     [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "custom_normals": false,
+    "edges": 12,
+    "faces": 6,
+    "loops": 24,
+    "loose_edges": 0,
+    "props": {},
+    "uv_active_render": null,
+    "uv_layers": [],
+    "uv_sums": {},
+    "verts": 8
+   },
+   "modifiers": [],
+   "parent": null,
+   "parent_bone": "",
+   "parent_type": "OBJECT",
+   "props": {},
+   "type": "MESH"
+  }
+ },
+ "scenes": {
+  "Scene": {
+   "props": {
+    "cena_grupo": {
+     "_group": {
+      "a": 1,
+      "b": {
+       "_array": [
+        0.5,
+        0.25
+       ],
+       "_tc": "d"
+      }
+     }
+    },
+    "cena_texto": "da cena",
+    "cena_texto@ui": {
+     "default": "",
+     "subtype": "NONE"
+    },
+    "sys:cycles": {
+     "_group": {
+      "max_bounces": 6,
+      "pixel_filter_type": 1,
+      "samples": 100,
+      "sampling_pattern": 1
+     }
+    },
+    "sys:tl_addon_n": 7
+   }
+  }
+ },
+ "texts": {
+  "rig_ui.py": {
+   "body": "\n\nimport bpy\n# ação\n\nprint('rig')",
+   "module": false
+  }
+ },
+ "version": "5.0.1"
+}

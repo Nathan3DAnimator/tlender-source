@@ -1,0 +1,29 @@
+#version 460
+// Real-time engine: the hierarchical Z buffer of the visibility pass (reverse Z: each texel keeps the farthest depth,
+// the smallest value, of the texels under it; odd sizes fold the last row and column into the edge texels).
+#extension GL_GOOGLE_include_directive : require
+#include "rt_common.glsl"
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = B_DEPTH) uniform sampler2D g_depth;
+layout(set = 0, binding = B_HIZ, r32f) uniform image2D g_hiz[RT_HIZ_MIPS];
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    int level = PC.a.x;
+    ivec2 size = imageSize(g_hiz[level]);
+    if (p.x >= size.x || p.y >= size.y) return;
+    if (level == 0) { // outside the shading resolution: far, so it never hides anything
+        float z = p.x < F.res.x && p.y < F.res.y ? texelFetch(g_depth, p, 0).x : 0.0;
+        imageStore(g_hiz[0], p, vec4(z));
+        return;
+    }
+    ivec2 src = imageSize(g_hiz[level - 1]);
+    ivec2 a = p * 2, b = p * 2 + 1;
+    if (p.x == size.x - 1) b.x = src.x - 1;
+    if (p.y == size.y - 1) b.y = src.y - 1;
+    float z = 1e30;
+    for (int y = a.y; y <= b.y; y++)
+        for (int x = a.x; x <= b.x; x++) z = min(z, imageLoad(g_hiz[level - 1], ivec2(x, y)).x);
+    imageStore(g_hiz[level], p, vec4(z));
+}

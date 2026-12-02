@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: tirar key (desenho próprio, tools/gen_maya_icons.py) -->
+  <polygon points="14,7 24,17 14,27 4,17" fill="#e04848" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <line x1="22" y1="4" x2="30" y2="12" stroke="#e04848" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="30" y1="4" x2="22" y2="12" stroke="#e04848" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

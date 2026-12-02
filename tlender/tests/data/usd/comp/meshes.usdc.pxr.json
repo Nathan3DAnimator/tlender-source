@@ -1,0 +1,1134 @@
+{
+"blender": "5.1.2",
+"file": "meshes.usdc",
+"stage": {
+"upAxis": "Z",
+"metersPerUnit": 1.0,
+"startTimeCode": 0.0,
+"endTimeCode": 0.0,
+"timeCodesPerSecond": 24.0,
+"framesPerSecond": 24.0,
+"defaultPrim": "Root"
+},
+"prims": [
+{
+"path": "/Root",
+"type": "Xform",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Root/Quads",
+"type": "Mesh",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"MaterialBindingAPI"
+],
+"attrs": {
+"faceVertexCounts": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+4,
+4,
+3
+]
+},
+"faceVertexIndices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+0,
+1,
+4,
+3,
+1,
+2,
+5,
+4,
+3,
+4,
+6
+]
+},
+"normals": {
+"type": "normal3f[]",
+"variability": "VariabilityVarying",
+"interpolation": "vertex",
+"value": [
+[
+0.0,
+0.0,
+1.0
+],
+[
+0.0,
+0.0,
+1.0
+],
+[
+0.0,
+0.0,
+1.0
+],
+[
+0.0,
+0.0,
+1.0
+],
+[
+0.0,
+0.0,
+1.0
+],
+[
+0.0,
+0.0,
+1.0
+],
+[
+0.0,
+0.0,
+1.0
+]
+]
+},
+"points": {
+"type": "point3f[]",
+"variability": "VariabilityVarying",
+"value": [
+[
+0.0,
+0.0,
+0.0
+],
+[
+1.0,
+0.0,
+0.0
+],
+[
+2.0,
+0.0,
+0.0
+],
+[
+0.0,
+1.0,
+0.0
+],
+[
+1.0,
+1.0,
+0.0
+],
+[
+2.0,
+1.0,
+0.0
+],
+[
+0.5,
+2.0,
+0.0
+]
+]
+},
+"primvars:st": {
+"type": "texCoord2f[]",
+"variability": "VariabilityVarying",
+"interpolation": "vertex",
+"value": [
+[
+0.0,
+0.0
+],
+[
+0.5,
+0.0
+],
+[
+1.0,
+0.0
+],
+[
+0.0,
+0.5
+],
+[
+0.5,
+0.5
+],
+[
+1.0,
+0.5
+],
+[
+0.25,
+1.0
+]
+]
+},
+"subdivisionScheme": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "none"
+},
+"subsetFamily:materialBind:familyType": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "partition"
+}
+},
+"rels": {
+"material:binding": [
+"/Root/Looks/Blue"
+]
+},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false,
+"material": "/Root/Looks/Blue"
+},
+{
+"path": "/Root/Quads/Tri",
+"type": "GeomSubset",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"MaterialBindingAPI"
+],
+"attrs": {
+"elementType": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "face"
+},
+"familyName": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "materialBind"
+},
+"indices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+2
+]
+}
+},
+"rels": {
+"material:binding": [
+"/Root/Looks/Red"
+]
+}
+},
+{
+"path": "/Root/LeftHanded",
+"type": "Mesh",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"faceVertexCounts": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+4,
+4
+]
+},
+"faceVertexIndices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+0,
+3,
+4,
+1,
+1,
+4,
+5,
+2
+]
+},
+"holeIndices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+1
+]
+},
+"orientation": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "leftHanded"
+},
+"points": {
+"type": "point3f[]",
+"variability": "VariabilityVarying",
+"value": [
+[
+0.0,
+0.0,
+0.0
+],
+[
+1.0,
+0.0,
+0.0
+],
+[
+2.0,
+0.0,
+0.0
+],
+[
+0.0,
+1.0,
+0.0
+],
+[
+1.0,
+1.0,
+0.0
+],
+[
+2.0,
+1.0,
+0.0
+]
+]
+},
+"primvars:uv": {
+"type": "texCoord2f[]",
+"variability": "VariabilityVarying",
+"interpolation": "faceVarying",
+"value": [
+[
+0.0,
+0.0
+],
+[
+0.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+0.0
+],
+[
+0.0,
+0.0
+],
+[
+0.0,
+1.0
+],
+[
+1.0,
+1.0
+],
+[
+1.0,
+0.0
+]
+]
+},
+"subdivisionScheme": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "none"
+},
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+0.0,
+3.0,
+0.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+3.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+3.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Root/Smooth",
+"type": "Mesh",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"faceVertexCounts": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+3,
+3,
+3,
+3
+]
+},
+"faceVertexIndices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+0,
+2,
+1,
+0,
+3,
+2,
+0,
+1,
+3,
+1,
+2,
+3
+]
+},
+"points": {
+"type": "point3f[]",
+"variability": "VariabilityVarying",
+"value": [
+[
+0.0,
+0.0,
+1.0
+],
+[
+0.94,
+0.0,
+-0.33
+],
+[
+-0.47,
+0.82,
+-0.33
+],
+[
+-0.47,
+-0.82,
+-0.33
+]
+]
+},
+"primvars:normals": {
+"type": "normal3f[]",
+"variability": "VariabilityVarying",
+"interpolation": "faceVarying",
+"value": [
+[
+0.0,
+0.0,
+1.0
+],
+[
+0.94,
+0.0,
+-0.33
+],
+[
+-0.47,
+0.82,
+-0.33
+],
+[
+-0.47,
+-0.82,
+-0.33
+]
+]
+},
+"primvars:normals:indices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+0,
+2,
+1,
+0,
+3,
+2,
+0,
+1,
+3,
+1,
+2,
+3
+]
+},
+"primvars:st": {
+"type": "float2[]",
+"variability": "VariabilityVarying",
+"interpolation": "faceVarying",
+"value": [
+[
+0.0,
+0.0
+],
+[
+1.0,
+0.0
+],
+[
+0.0,
+1.0
+]
+]
+},
+"primvars:st:indices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+0,
+1,
+2,
+0,
+1,
+2,
+0,
+1,
+2,
+0,
+1,
+2
+]
+},
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+0.0,
+-3.0,
+0.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+-3.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+-3.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Root/Subdiv",
+"type": "Mesh",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"faceVertexCounts": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+4
+]
+},
+"faceVertexIndices": {
+"type": "int[]",
+"variability": "VariabilityVarying",
+"value": [
+0,
+1,
+2,
+3
+]
+},
+"points": {
+"type": "point3f[]",
+"variability": "VariabilityVarying",
+"value": [
+[
+0.0,
+0.0,
+0.0
+],
+[
+1.0,
+0.0,
+0.0
+],
+[
+1.0,
+1.0,
+0.0
+],
+[
+0.0,
+1.0,
+0.0
+]
+]
+},
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+3.0,
+0.0,
+0.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+3.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+3.0,
+0.0,
+0.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Root/Shapes",
+"type": "Xform",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+0.0,
+0.0,
+5.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+5.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+5.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Root/Shapes/ShapeCube",
+"type": "Cube",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"size": {
+"type": "double",
+"variability": "VariabilityVarying",
+"value": 3.0
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+5.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Root/Shapes/ShapeSphere",
+"type": "Sphere",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"radius": {
+"type": "double",
+"variability": "VariabilityVarying",
+"value": 2.0
+},
+"xformOp:translate": {
+"type": "double3",
+"variability": "VariabilityVarying",
+"value": [
+5.0,
+0.0,
+0.0
+]
+},
+"xformOpOrder": {
+"type": "token[]",
+"variability": "VariabilityUniform",
+"value": [
+"xformOp:translate"
+]
+}
+},
+"rels": {},
+"local": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+5.0,
+0.0,
+0.0,
+1.0
+]
+},
+"world": {
+"0.0": [
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+0.0,
+0.0,
+0.0,
+1.0,
+0.0,
+5.0,
+0.0,
+5.0,
+1.0
+]
+},
+"resetXformStack": false
+},
+{
+"path": "/Root/Looks",
+"type": "Scope",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {},
+"rels": {}
+},
+{
+"path": "/Root/Looks/Blue",
+"type": "Material",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"outputs:surface": {
+"type": "token",
+"variability": "VariabilityVarying",
+"connect": [
+"/Root/Looks/Blue/Surface.outputs:surface"
+],
+"value": null
+}
+},
+"rels": {}
+},
+{
+"path": "/Root/Looks/Blue/Surface",
+"type": "Shader",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"NodeDefAPI"
+],
+"attrs": {
+"info:id": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "UsdPreviewSurface"
+},
+"inputs:diffuseColor": {
+"type": "color3f",
+"variability": "VariabilityVarying",
+"value": [
+0.1,
+0.2,
+0.9
+]
+},
+"inputs:roughness": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 0.4
+}
+},
+"rels": {}
+},
+{
+"path": "/Root/Looks/Red",
+"type": "Material",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [],
+"attrs": {
+"outputs:surface": {
+"type": "token",
+"variability": "VariabilityVarying",
+"connect": [
+"/Root/Looks/Red/Surface.outputs:surface"
+],
+"value": null
+}
+},
+"rels": {}
+},
+{
+"path": "/Root/Looks/Red/Surface",
+"type": "Shader",
+"specifier": "SpecifierDef",
+"active": true,
+"instance": false,
+"proxy": false,
+"apiSchemas": [
+"NodeDefAPI"
+],
+"attrs": {
+"info:id": {
+"type": "token",
+"variability": "VariabilityUniform",
+"value": "UsdPreviewSurface"
+},
+"inputs:diffuseColor": {
+"type": "color3f",
+"variability": "VariabilityVarying",
+"value": [
+0.9,
+0.1,
+0.1
+]
+},
+"inputs:metallic": {
+"type": "float",
+"variability": "VariabilityVarying",
+"value": 1.0
+}
+},
+"rels": {}
+}
+]
+}

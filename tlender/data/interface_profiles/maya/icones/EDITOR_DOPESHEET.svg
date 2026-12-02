@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: Dope Sheet (desenho próprio, tools/gen_maya_icons.py) -->
+  <rect x="3" y="4" width="26" height="24" rx="1.5" fill="#3a4350" stroke="#1b2430" stroke-width="1"/>
+  <line x1="3" y1="11" x2="29" y2="11" stroke="#56606e" stroke-width="0.8" stroke-linecap="round"/>
+  <line x1="3" y1="18" x2="29" y2="18" stroke="#56606e" stroke-width="0.8" stroke-linecap="round"/>
+  <polygon points="9,5.4 11.6,8 9,10.6 6.4,8" fill="#e04848" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="20,5.4 22.6,8 20,10.6 17.4,8" fill="#e04848" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="14,12.4 16.6,15 14,17.6 11.4,15" fill="#e04848" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="24,12.4 26.6,15 24,17.6 21.4,15" fill="#e04848" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="9,19.4 11.6,22 9,24.6 6.4,22" fill="#e04848" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+  <polygon points="20,19.4 22.6,22 20,24.6 17.4,22" fill="#e04848" stroke="#1b2430" stroke-width="1" stroke-linejoin="round"/>
+</svg>

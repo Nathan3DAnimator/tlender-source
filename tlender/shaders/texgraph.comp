@@ -1,0 +1,545 @@
+#version 450
+// The Texture Graph on the GPU (src/texgraph_gpu.c): one node's image per dispatch, a thread per pixel. The node kind
+// (OP) and texgen's implementation (IMPL, kernel/texgen_impl.h) are specialization constants, so each pipeline only
+// has its own code. The noise and pattern functions are texgen's own (src/kernel/texgen_kernel.h, the C/GLSL dialect);
+// the per-pixel parts of texgen.c (procedurals in UV, generators with neutral mesh maps) and texgen_filters.c (the
+// per-pixel filters) are ported here line by line, so the images match the CPU's (texgraph_eval_node).
+//
+// Images are float buffers like the CPU's TexImage: `channels` floats per pixel, row 0 at the bottom. An input can be a
+// constant (a Uniform color node: no buffer, the color in the push constants).
+#extension GL_GOOGLE_include_directive : require
+#define KERNEL_GLSL 1
+layout(local_size_x = 16, local_size_y = 16) in;
+
+layout(constant_id = 0) const int OP = 0;
+layout(constant_id = 1) const int IMPL = 0;
+
+#define OP_PROC 0   // a procedural (IMPL = TG_*)
+#define OP_GEN 1    // a generator with neutral mesh maps
+#define OP_BLEND 2  // the graph's Blend: fg (0) over bg (1) by mode i0, opacity f0, mask (2) when bound
+#define OP_PIX 3    // a per-pixel filter (IMPL = TGF_*): src 0, aux 1 (blurred copy / 2-float field), table at i0
+#define OP_FIELD 4  // the warp / slope blur fields (2 floats per pixel): i0 = 0 warp, 1 slope of noise, 2 slope of image 0
+#define OP_LUMA 5   // luminance of image 0 (1 channel)
+#define OP_PACK 6   // image 0 into the renderers' texels: i0 = 0 RGBA8 (from 16 bits, associated), 1 RGBA16 (2 words, straight)
+#define OP_COPY 7   // image 0 as it is (channels cho)
+
+layout(std430, binding = 0) readonly buffer In0 { float in0[]; };
+layout(std430, binding = 1) readonly buffer In1 { float in1[]; };
+layout(std430, binding = 2) readonly buffer In2 { float in2[]; };
+layout(std430, binding = 3) writeonly buffer Out { float outd[]; };
+layout(std430, binding = 4) readonly buffer Par { float par[]; };
+layout(std430, binding = 5) writeonly buffer OutU { uint outu[]; };
+
+layout(push_constant) uniform PC {
+    int W, H;
+    int ch0, ch1, ch2; // channels of the inputs (0: none)
+    int cho;           // channels of the output
+    int cmask;         // bit k: input k is the constant ck
+    uint seed;         // texgen's seed (tg_hash1 of the node's)
+    int poff;          // the parameters in par (4 floats each)
+    int i0, i1, i2;
+    float f0, f1;
+    int pad0, pad1;
+    vec4 c0, c1, c2;
+} pc;
+
+#define TG_PERM_SHARED 1
+shared uint tg_perm[512];
+#include "kernel/kernel_compat.h"
+#include "kernel/texgen_kernel.h"
+#include "kernel/texgen_impl.h"
+
+float P(int i) { return par[pc.poff + i * 4]; }
+float P1(int i) { return par[pc.poff + i * 4 + 1]; }
+int PN(int i) { return int(floor(par[pc.poff + i * 4] + 0.5)); }
+bool PB(int i) { return par[pc.poff + i * 4] >= 0.5; }
+
+// --- Inputs -----------------------------------------------------------------------------------------------------------
+
+int chs(int s) { return s == 0 ? pc.ch0 : (s == 1 ? pc.ch1 : pc.ch2); }
+float chan(int s, int pix, int c) {
+    if (((pc.cmask >> s) & 1) != 0) {
+        vec4 k = s == 0 ? pc.c0 : (s == 1 ? pc.c1 : pc.c2);
+        return k[c];
+    }
+    int i = pix * chs(s) + c;
+    return s == 0 ? in0[i] : (s == 1 ? in1[i] : in2[i]);
+}
+// texgraph.c's texel(): gray -> (v, v, v, 1), RGB -> alpha 1
+vec4 texel(int s, int pix) {
+    int ch = chs(s);
+    if (ch == 1) {
+        float v = chan(s, pix, 0);
+        return vec4(v, v, v, 1.0);
+    }
+    return vec4(chan(s, pix, 0), chan(s, pix, 1), chan(s, pix, 2), ch >= 4 ? chan(s, pix, 3) : 1.0);
+}
+int wrapi(int i, int n) {
+    if (i >= 0 && i < n) return i;
+    int r = i - (i / n) * n;
+    return r < 0 ? r + n : r;
+}
+// texgen_filters.c's sample_wrap of input 0 (pixel coordinates, centers at i + 0.5)
+vec4 sample_wrap0(float x, float y) {
+    int W = pc.W, H = pc.H, ch = pc.ch0;
+    x -= 0.5;
+    y -= 0.5;
+    int x0 = int(floor(x)), y0 = int(floor(y));
+    float fx = x - float(x0), fy = y - float(y0);
+    int xa = wrapi(x0, W), xb = wrapi(x0 + 1, W), ya = wrapi(y0, H), yb = wrapi(y0 + 1, H);
+    vec4 r = vec4(0.0);
+    for (int k = 0; k < ch; k++) {
+        float a = chan(0, ya * W + xa, k), b = chan(0, ya * W + xb, k);
+        float c = chan(0, yb * W + xa, k), d = chan(0, yb * W + xb, k);
+        r[k] = (a + (b - a) * fx) * (1.0 - fy) + (c + (d - c) * fx) * fy;
+    }
+    return r;
+}
+float luminance0(int pix) {
+    return pc.ch0 >= 3 ? 0.2126 * chan(0, pix, 0) + 0.7152 * chan(0, pix, 1) + 0.0722 * chan(0, pix, 2) : chan(0, pix, 0);
+}
+
+// --- Procedurals (texgen.c proc_at in UV, uv_scale 1, no triplanar: the graph has no mesh maps) -------------------
+
+int cells_i(float scale) {
+    int n = int(floor(scale + 0.5));
+    return n < 1 ? 1 : n;
+}
+
+float proc_at(float u, float v, bool wrap) {
+    float sc = P(0);
+    int n = cells_i(sc);
+    float fn = wrap ? float(n) : sc;
+    int Pp = wrap ? n : 0;
+    float x = u * fn, y = v * fn;
+    uint s = pc.seed;
+    if (IMPL == TG_PERLIN || IMPL == TG_FRACTAL) return tg_proc_perlin(x, y, Pp, Pp, PN(1), P(2), s);
+    if (IMPL == TG_CLOUDS) return tg_proc_clouds(x, y, Pp, Pp, PN(1), P(2), s);
+    if (IMPL == TG_CELLULAR) return tg_proc_cellular(x, y, Pp, Pp, PN(1), P(2), s);
+    if (IMPL == TG_VORONOI) return tg_proc_cellular(x, y, Pp, Pp, 3, P(1), s);
+    if (IMPL == TG_GAUSSIAN) return tg_proc_gaussian(x, y, Pp, Pp, P(1), s);
+    if (IMPL == TG_WHITE) return tg_proc_white(x, y, Pp, Pp, s);
+    if (IMPL == TG_BNW) return tg_proc_bnw_spots(x, y, Pp, Pp, PN(1), P(2), P(3), s);
+    if (IMPL == TG_ANISO) return tg_proc_aniso(x, y, Pp, Pp, PN(1), PN(2), s);
+    if (IMPL == TG_TURB) return tg_saturate(tg_turb2(x, y, Pp, Pp, PN(1), P(2), s) * 1.6);
+    if (IMPL == TG_SCRATCHES) return tg_grunge_scratches(x, y, Pp, Pp, P(1), P(2), P(3), P(4) * 0.01745329, P(5), s);
+    if (IMPL == TG_STAINS) return tg_grunge_stains(x, y, Pp, Pp, P(1), P(2), P(3), s);
+    if (IMPL == TG_CONCRETE) return tg_grunge_concrete(x, y, Pp, Pp, P(1), P(2), s);
+    if (IMPL == TG_RUST) return tg_grunge_rust(x, y, Pp, Pp, P(1), PN(2), s);
+    if (IMPL == TG_LEAKS) return tg_grunge_leaks(x, y, Pp, Pp, P(1), P(2), s);
+    if (IMPL == TG_DIRT) return tg_grunge_dirt(x, y, Pp, Pp, P(1), s);
+    if (IMPL == TG_SPOTS) return tg_grunge_spots(x, y, Pp, Pp, P(1), P(2), s);
+    if (IMPL == TG_CRACKS) return tg_grunge_cracks(x, y, Pp, Pp, P(1), P(2), s);
+    if (IMPL == TG_LEAVES) return tg_grunge_leaves(x, y, Pp, Pp, P(1), P(2), s);
+    if (IMPL == TG_FINGERPRINTS) return tg_grunge_fingerprints(x, y, Pp, Pp, P(1), s);
+    if (IMPL == TG_CHIPPED) return tg_grunge_chipped(x, y, Pp, Pp, P(1), s);
+    if (IMPL == TG_GALVANIC) return tg_grunge_galvanic(x, y, Pp, Pp, s);
+    if (IMPL == TG_BRICKS) return tg_pattern_bricks(x, v * fn * 2.0, Pp, Pp * 2, P(1), P(2), P(3), P(4), s);
+    if (IMPL == TG_TILES) return tg_pattern_bricks(x, y, Pp, Pp, 0.0, P(1), P(2), P(3), s);
+    if (IMPL == TG_CHECKER) return tg_pattern_checker(x, y);
+    if (IMPL == TG_WAVES) return tg_pattern_waves(x, y, PN(1), PN(2), P(3), Pp, Pp, s);
+    if (IMPL == TG_HEXAGON) {
+        float ny = wrap ? float(cells_i(sc / 1.7320508)) : fn / 1.7320508;
+        return tg_pattern_hexagon(x, v * ny, P(1), P(2));
+    }
+    if (IMPL == TG_WEAVE) return tg_pattern_weave(x, y, P(1), P(2));
+    if (IMPL == TG_LEATHER) return tg_pattern_leather(x, y, Pp, Pp, P(1), P(2), s);
+    if (IMPL == TG_WOOD) return tg_pattern_wood(x, y, Pp, Pp, PN(1), P(2), P(3), s);
+    if (IMPL == TG_MARBLE) return tg_pattern_marble(x, y, Pp, Pp, P(1), P(2), s);
+    if (IMPL == TG_STRIPES) return tg_pattern_stripes(PN(1) == 0 ? y : x, P(2), P(3));
+    if (IMPL == TG_DOTS) return tg_pattern_dots(x, y, P(1), P(2));
+    if (IMPL == TG_GRAD_LINEAR || IMPL == TG_GRAD_MIRROR) {
+        float a = P(0) * 0.01745329, ca = cos(a), sa = sin(a);
+        float lo = min(0.0, ca) + min(0.0, sa), hi = max(0.0, ca) + max(0.0, sa);
+        int rep = PN(1) < 1 ? 1 : PN(1);
+        float t = ((u * ca + v * sa) - lo) / max(hi - lo, 1e-6) * float(rep);
+        if (IMPL == TG_GRAD_MIRROR) return 1.0 - abs(tg_fract(t * 0.5) * 2.0 - 1.0);
+        return rep == 1 ? tg_saturate(t) : tg_fract(t);
+    }
+    if (IMPL == TG_GRAD_RADIAL) {
+        float dx = u - P(0), dy = v - P1(0);
+        return tg_saturate(1.0 - sqrt(dx * dx + dy * dy) / max(P(1), 1e-4));
+    }
+    if (IMPL == TG_GRAD_ANGULAR) {
+        float dx = u - P(0), dy = v - P1(0);
+        float a = atan(dy, dx) - P(1) * 0.01745329;
+        return tg_fract(a / 6.2831853);
+    }
+    return 0.0;
+}
+
+// --- Generators (texgen.c gen_pixel with the neutral maps of a graph: AO 1, curvature 0.5, thickness 1, opacity 1,
+// position (u, v, 0.5), world normal +Z) --------------------------------------------------------------------------
+
+float curvature_term(float curv, int mode, float gain) {
+    float c = (curv - 0.5) * 2.0 * (1.0 + gain * 9.0);
+    if (mode == 0) return tg_saturate(c);
+    if (mode == 1) return tg_saturate(-c);
+    return tg_saturate(abs(c));
+}
+vec3 axis_dir(int a) {
+    a = a < 0 ? 0 : (a > 5 ? 5 : a);
+    if (a == 0) return vec3(1, 0, 0);
+    if (a == 1) return vec3(-1, 0, 0);
+    if (a == 2) return vec3(0, 1, 0);
+    if (a == 3) return vec3(0, -1, 0);
+    if (a == 4) return vec3(0, 0, 1);
+    return vec3(0, 0, -1);
+}
+float gen_noise(vec3 pos, float scale, int octaves, uint salt) { return tg_fbm3(pos * scale, octaves, 0.55, pc.seed ^ salt); }
+
+float gen_pixel(float u, float v) {
+    float m_ao = 1.0, m_curv = 0.5, m_thick = 1.0;
+    vec3 m_pos = vec3(u, v, 0.5);
+    vec3 m_wn = v3_norm(vec3(0.5 * 2.0 - 1.0, 0.5 * 2.0 - 1.0, 1.0 * 2.0 - 1.0));
+    uint seed = pc.seed;
+    if (IMPL == TG_EDGE_WEAR) {
+        float edge = curvature_term(m_curv, 0, P(2));
+        float g = 0.5 + 0.5 * gen_noise(m_pos, P(5), 5, 0x1u);
+        float val = edge * (1.0 - P(4) + P(4) * 2.0 * g) * kmix(1.0, m_ao, P(3));
+        return tg_level(tg_saturate(val), P(0), P(1));
+    }
+    if (IMPL == TG_FIBER_WEAR) {
+        float edge = curvature_term(m_curv, 0, P(2));
+        float s = P(4);
+        float f1 = abs(tg_fbm3(vec3(m_pos.x * s * 0.2, m_pos.y * s * 3.0, m_pos.z * s * 3.0), 4, 0.5, seed ^ 2u));
+        float f2 = abs(tg_fbm3(vec3(m_pos.x * s * 3.0, m_pos.y * s * 0.2, m_pos.z * s * 3.0), 4, 0.5, seed ^ 3u));
+        float fib = tg_saturate(1.0 - min(f1, f2) * 4.0);
+        float val = edge * (1.0 - P(3) + P(3) * 2.0 * fib);
+        return tg_level(tg_saturate(val), P(0), P(1));
+    }
+    if (IMPL == TG_DIRT_GEN) {
+        float occ = 1.0 - m_ao, cav = curvature_term(m_curv, 1, 0.5);
+        float wsum = P(2) + P(3);
+        float base = wsum > 0.0 ? (P(2) * occ + P(3) * cav) / wsum : 0.0;
+        float g = 0.5 + 0.5 * gen_noise(m_pos, P(5), 5, 0x4u);
+        float val = base * (1.0 - P(4) + P(4) * 2.0 * g);
+        return tg_level(tg_saturate(val), P(0), P(1));
+    }
+    if (IMPL == TG_DUST) {
+        float up = dot(m_wn, axis_dir(PN(0)));
+        float spread = P(3);
+        float facing = tg_smooth(1.0 - spread * 2.0 - 0.05, 1.0 - spread * 2.0 + 0.3, up);
+        float g = 0.5 + 0.5 * gen_noise(m_pos, P(6), 5, 0x5u);
+        float val = facing * kmix(1.0, tg_saturate(0.5 + (1.0 - m_ao)), P(4));
+        val *= 1.0 - P(5) + P(5) * 2.0 * g;
+        return tg_level(tg_saturate(val), P(1), P(2));
+    }
+    if (IMPL == TG_DRIP_RUST || IMPL == TG_LEAKS_GEN) {
+        bool rust = IMPL == TG_DRIP_RUST;
+        float s = rust ? P(4) : P(3), len = rust ? P(3) : P(2);
+        float src = rust ? 0.6 * (1.0 - m_ao) + 0.6 * curvature_term(m_curv, 1, 0.5) : 0.0;
+        float spots = rust ? 0.5 + 0.5 * gen_noise(m_pos, s, 5, 0x6u) : 0.5;
+        src *= 0.5 + spots;
+        float stretch = kmix(1.0, 0.04, len);
+        float n = tg_fbm3(vec3(m_pos.x * s * 4.0, m_pos.y * s * 4.0, m_pos.z * s * 4.0 * stretch), 4, 0.5, seed ^ 0x7u);
+        float streak = tg_smooth(0.15, 0.45, n);
+        float side = 1.0 - abs(m_wn.z);
+        float amount = rust ? P(2) : 1.0;
+        float val = max(src, streak * side * amount * (rust ? 0.9 : kmix(0.5, 1.0, m_ao)));
+        return tg_level(tg_saturate(val), P(0), P(1));
+    }
+    if (IMPL == TG_POS_GRAD) {
+        int a = PN(0);
+        float x = a == 0 ? m_pos.x : (a == 1 ? m_pos.y : m_pos.z);
+        float d = P(2) - P(1);
+        float val = tg_saturate(abs(d) > 1e-6 ? (x - P(1)) / d : (x >= P(1) ? 1.0 : 0.0));
+        if (PB(3)) val = 1.0 - val;
+        return tg_contrast(val, P(4), 0.0);
+    }
+    if (IMPL == TG_DIST3D) {
+        vec3 c = vec3(P(0), P(1), P(2));
+        float d = length(m_pos - c), r = P(3), f = P(4);
+        float val = 1.0 - tg_smooth(r * (1.0 - f), r + 1e-5, d);
+        return PB(5) ? 1.0 - val : val;
+    }
+    if (IMPL == TG_CURV_GEN) return tg_contrast(curvature_term(m_curv, PN(0), P(1)), P(2), 0.0);
+    if (IMPL == TG_AO_GEN) {
+        float val = tg_level(1.0 - m_ao, P(0), P(1));
+        return PB(2) ? 1.0 - val : val;
+    }
+    if (IMPL == TG_WN_GEN) {
+        float d = dot(m_wn, axis_dir(PN(0)));
+        return tg_level(d * 0.5 + 0.5, P(1), P(2));
+    }
+    if (IMPL == TG_UV_BORDER) { // every pixel covered and none uncovered: the distance is "infinite" (texgen's EDT)
+        float val = 0.0;
+        return PB(2) ? 1.0 - val : val;
+    }
+    if (IMPL == TG_MASK_BUILDER) {
+        float w0 = P(2), w1 = P(3), w2 = P(5), w3 = P(7), w4 = P(9);
+        float t0 = 1.0 - m_ao;
+        float t1 = curvature_term(m_curv, PN(4), 0.5);
+        float t2 = dot(m_wn, axis_dir(PN(6))) * 0.5 + 0.5;
+        int a = PN(8);
+        float t3 = a == 0 ? m_pos.x : (a == 1 ? m_pos.y : m_pos.z);
+        float t4 = 0.5 + 0.5 * gen_noise(m_pos, P(10), 5, 0x8u);
+        float s = 0.0, ws = 0.0;
+        s += w0 * t0, ws += w0;
+        s += w1 * t1, ws += w1;
+        s += w2 * t2, ws += w2;
+        s += w3 * t3, ws += w3;
+        float val = ws > 0.0 ? s / ws : 0.5;
+        val = val * (1.0 - w4 + w4 * 2.0 * t4);
+        val = tg_level(tg_saturate(val), P(0), P(1));
+        return PB(11) ? 1.0 - val : val;
+    }
+    if (IMPL == TG_LIGHT) {
+        float az = P(0) * 0.01745329, el = P(1) * 0.01745329;
+        vec3 L = vec3(cos(el) * cos(az), cos(el) * sin(az), sin(el));
+        float wrap = P(2);
+        float val = tg_saturate((dot(m_wn, L) + wrap) / (1.0 + wrap)) * kmix(1.0, m_ao, P(3));
+        return tg_contrast(val, P(4), 0.0);
+    }
+    if (IMPL == TG_THICK_GEN) {
+        float val = tg_level(m_thick, P(0), P(1));
+        return PB(2) ? 1.0 - val : val;
+    }
+    return 0.0;
+}
+
+// --- Blend (texgraph.c texgraph_blend) -------------------------------------------------------------------------------
+
+float blend1(int mode, float f, float b) {
+    if (mode == 1) return f + b;
+    if (mode == 2) return b - f;
+    if (mode == 3) return f * b;
+    if (mode == 4) return f > b ? f : b;
+    if (mode == 5) return f < b ? f : b;
+    if (mode == 6) return 1.0 - (1.0 - f) * (1.0 - b);
+    if (mode == 7) return b < 0.5 ? 2.0 * f * b : 1.0 - 2.0 * (1.0 - f) * (1.0 - b);
+    return f;
+}
+
+// --- Per-pixel filters (texgen_filters.c pix_row) --------------------------------------------------------------------
+
+void rgb_to_hsl_(float r, float g, float b, out float h, out float s, out float l) {
+    float mx = max(r, max(g, b)), mn = min(r, min(g, b));
+    l = (mx + mn) * 0.5;
+    if (mx - mn < 1e-7) {
+        h = s = 0.0;
+        return;
+    }
+    float d = mx - mn;
+    s = l > 0.5 ? d / (2.0 - mx - mn) : d / (mx + mn);
+    float hh;
+    if (mx == r) hh = (g - b) / d + (g < b ? 6.0 : 0.0);
+    else if (mx == g) hh = (b - r) / d + 2.0;
+    else hh = (r - g) / d + 4.0;
+    h = hh / 6.0;
+}
+float hue2rgb(float p, float q, float t) {
+    t -= floor(t);
+    if (t < 1.0 / 6.0) return p + (q - p) * 6.0 * t;
+    if (t < 0.5) return q;
+    if (t < 2.0 / 3.0) return p + (q - p) * (2.0 / 3.0 - t) * 6.0;
+    return p;
+}
+
+void pix_filter(int x, int y, int pix) {
+    int W = pc.W, ch = pc.cho, sch = pc.ch0;
+    int cc = ch == 4 ? 3 : (ch == 2 ? 1 : ch);
+    float s[4], d[4];
+    for (int c = 0; c < 4; c++) s[c] = c < sch ? chan(0, pix, c) : 0.0;
+    for (int c = 0; c < 4; c++) d[c] = ch == sch ? s[c] : 0.0;
+    int f = IMPL;
+    if (f == TGF_SHARPEN) {
+        for (int c = 0; c < cc; c++) d[c] = s[c] + P(0) * (s[c] - chan(1, pix, c));
+    } else if (f == TGF_HSL) {
+        if (cc >= 3) {
+            float h, sat, l;
+            rgb_to_hsl_(tg_saturate(s[0]), tg_saturate(s[1]), tg_saturate(s[2]), h, sat, l);
+            h += P(0);
+            sat = tg_saturate(sat * (1.0 + P(1)));
+            float lt = P(2);
+            l = lt >= 0.0 ? l + (1.0 - l) * lt : l * (1.0 + lt);
+            if (sat <= 0.0) d[0] = d[1] = d[2] = l;
+            else {
+                float q = l < 0.5 ? l * (1.0 + sat) : l + sat - l * sat, p = 2.0 * l - q;
+                d[0] = hue2rgb(p, q, h + 1.0 / 3.0);
+                d[1] = hue2rgb(p, q, h);
+                d[2] = hue2rgb(p, q, h - 1.0 / 3.0);
+            }
+        } else {
+            float lt = P(2);
+            d[0] = lt >= 0.0 ? s[0] + (1.0 - s[0]) * lt : s[0] * (1.0 + lt);
+        }
+    } else if (f == TGF_LEVELS) {
+        float lo = P(0), hi = P(1), g = P(2) > 0.01 ? P(2) : 0.01, olo = P(3), ohi = P(4);
+        for (int c = 0; c < cc; c++) {
+            float t = hi - lo > 1e-6 ? tg_saturate((s[c] - lo) / (hi - lo)) : (s[c] >= lo ? 1.0 : 0.0);
+            d[c] = olo + (ohi - olo) * pow(t, 1.0 / g);
+        }
+    } else if (f == TGF_CURVES) {
+        for (int c = 0; c < cc; c++) d[c] = par[pc.i0 + int(tg_saturate(s[c]) * float(TG_CURVE_LUT - 1) + 0.5)];
+    } else if (f == TGF_INVERT) {
+        for (int c = 0; c < cc; c++) d[c] = 1.0 - s[c];
+    } else if (f == TGF_CLAMP) {
+        for (int c = 0; c < ch; c++) d[c] = min(max(s[c], P(0)), P(1));
+    } else if (f == TGF_POSTERIZE) {
+        int n = PN(0) < 2 ? 2 : PN(0);
+        for (int c = 0; c < cc; c++) d[c] = min(floor(tg_saturate(s[c]) * float(n)), float(n - 1)) / float(n - 1);
+    } else if (f == TGF_MATFX_EDGE) {
+        float edge = curvature_term(0.5, 0, P(1)) * P(0);
+        for (int c = 0; c < cc; c++) d[c] = s[c] + (1.0 - s[c]) * edge;
+    } else if (f == TGF_MATFX_CAVITY) {
+        float cav = max(1.0 - 1.0, curvature_term(0.5, 1, P(1)));
+        for (int c = 0; c < cc; c++) d[c] = s[c] * (1.0 - P(0) * cav);
+    } else if (f == TGF_GRAYSCALE) {
+        d[0] = luminance0(pix);
+    } else if (f == TGF_THRESHOLD) {
+        float l = P(0), w = P(1) * 0.5 + 1e-5;
+        for (int c = 0; c < cc; c++) d[c] = tg_smooth(l - w, l + w, s[c]);
+    } else if (f == TGF_MASK_BLUR) { // the mask from neutral maps: 0 (1 inverted); aux: the blurred image
+        float m = 0.0;
+        if (PB(2)) m = 1.0 - m;
+        if (m != 0.0)
+            for (int c = 0; c < ch; c++) d[c] = s[c] + (chan(1, pix, c) - s[c]) * m;
+        else
+            for (int c = 0; c < ch; c++) d[c] = s[c] + (s[c] - s[c]) * m;
+    } else if (f == TGF_DIRBLUR) {
+        float a = P(0) * 0.01745329, len = P(1), ca = cos(a), sa = sin(a);
+        int n = int(min(64.0, max(1.0, len))) + 1;
+        vec4 acc = vec4(0.0);
+        for (int k = 0; k < n; k++) {
+            float off = n > 1 ? (float(k) / float(n - 1) - 0.5) * len : 0.0;
+            acc += sample_wrap0(float(x) + 0.5 + ca * off, float(y) + 0.5 + sa * off);
+        }
+        for (int c = 0; c < ch; c++) d[c] = acc[c] / float(n);
+    } else if (f == TGF_WARP) {
+        vec4 t = sample_wrap0(float(x) + 0.5 + in1[pix * 2], float(y) + 0.5 + in1[pix * 2 + 1]);
+        for (int c = 0; c < ch; c++) d[c] = t[c];
+    } else if (f == TGF_SLOPE_BLUR) {
+        int n = PN(1) < 1 ? 1 : PN(1), mode = PN(4);
+        float step = P(0) / float(n), px = float(x) + 0.5, py = float(y) + 0.5;
+        vec4 acc = vec4(s[0], s[1], s[2], s[3]);
+        int taken = 1;
+        for (int k = 0; k < n; k++, taken++) {
+            int ix = wrapi(int(floor(px)), W), iy = wrapi(int(floor(py)), pc.H);
+            int gi = (iy * W + ix) * 2;
+            float g0 = in1[gi], g1 = in1[gi + 1];
+            float gl = sqrt(g0 * g0 + g1 * g1);
+            if (gl < 1e-9) break;
+            px -= g0 / gl * step, py -= g1 / gl * step;
+            vec4 t = sample_wrap0(px, py);
+            for (int c = 0; c < sch; c++) acc[c] = mode == 1 ? min(acc[c], t[c]) : (mode == 2 ? max(acc[c], t[c]) : acc[c] + t[c]);
+        }
+        for (int c = 0; c < ch; c++) d[c] = mode == 0 ? acc[c] / float(taken) : acc[c];
+    } else if (f == TGF_NORMAL_FROM_HEIGHT) {
+        int H = pc.H;
+        float hl = luminance0(y * W + wrapi(x - 1, W));
+        float hr = luminance0(y * W + wrapi(x + 1, W));
+        float hd = luminance0(wrapi(y - 1, H) * W + x);
+        float hu = luminance0(wrapi(y + 1, H) * W + x);
+        float s2 = P(0) * 0.02;
+        float dhdu = (hr - hl) * 0.5 * float(W), dhdv = (hu - hd) * 0.5 * float(H);
+        float nx = -s2 * dhdu, ny = -s2 * dhdv, nz = 1.0;
+        if (PB(1)) ny = -ny;
+        float l = 1.0 / sqrt(nx * nx + ny * ny + nz * nz);
+        d[0] = nx * l * 0.5 + 0.5, d[1] = ny * l * 0.5 + 0.5, d[2] = nz * l * 0.5 + 0.5;
+    } else if (f == TGF_COMBINE_NORMALS) { // the baked base: flat (the graph has no mesh maps)
+        float bx = 0.5, by = 0.5, bz = 1.0;
+        float dx = (sch >= 3 ? s[0] : 0.5) * 2.0 - 1.0, dy = (sch >= 3 ? s[1] : 0.5) * 2.0 - 1.0, dz = (sch >= 3 ? s[2] : 1.0) * 2.0 - 1.0;
+        float k = P(0);
+        dx *= k, dy *= k, dz = 1.0 + (dz - 1.0) * k;
+        float dl = sqrt(dx * dx + dy * dy + dz * dz);
+        if (dl > 1e-6) dx /= dl, dy /= dl, dz /= dl;
+        float tx = bx * 2.0 - 1.0, ty = by * 2.0 - 1.0, tz = bz * 2.0 - 1.0 + 1.0;
+        float ux = -dx, uy = -dy, uz = dz;
+        float tu = tx * ux + ty * uy + tz * uz, tzs = tz > 1e-6 ? tz : 1e-6;
+        float rx = tx * tu / tzs - ux, ry = ty * tu / tzs - uy, rz = tz * tu / tzs - uz;
+        float rl = sqrt(rx * rx + ry * ry + rz * rz);
+        if (rl < 1e-9) rx = 0.0, ry = 0.0, rz = 1.0, rl = 1.0;
+        d[0] = rx / rl * 0.5 + 0.5, d[1] = ry / rl * 0.5 + 0.5, d[2] = rz / rl * 0.5 + 0.5;
+    }
+    for (int c = 0; c < ch; c++) outd[pix * ch + c] = d[c];
+}
+
+// --- Fields of warp / slope blur (texgen_filters.c field_row) ----------------------------------------------------
+
+void field(int x, int y, int pix) {
+    int W = pc.W, H = pc.H, kind = pc.i0;
+    int n = int(floor((kind == 0 ? P(1) : P(2)) + 0.5));
+    if (n < 1) n = 1;
+    float u = (float(x) + 0.5) / float(W), v = (float(y) + 0.5) / float(H);
+    float o0, o1;
+    if (kind == 0) {
+        int oct = PN(2) < 1 ? 1 : PN(2);
+        o0 = P(0) * tg_fbm2(u * float(n), v * float(n), n, n, oct, 0.5, pc.seed);
+        o1 = P(0) * tg_fbm2(u * float(n) + 31.7, v * float(n) + 11.3, n, n, oct, 0.5, pc.seed ^ 0x5bd1e995u);
+    } else if (kind == 1) {
+        float du = 0.5 / float(W), dv = 0.5 / float(H);
+        float a = tg_fbm2((u + du) * float(n), v * float(n), n, n, 5, 0.5, pc.seed);
+        float b = tg_fbm2((u - du) * float(n), v * float(n), n, n, 5, 0.5, pc.seed);
+        float c = tg_fbm2(u * float(n), (v + dv) * float(n), n, n, 5, 0.5, pc.seed);
+        float d = tg_fbm2(u * float(n), (v - dv) * float(n), n, n, 5, 0.5, pc.seed);
+        o0 = a - b, o1 = c - d;
+    } else {
+        o0 = chan(0, y * W + wrapi(x + 1, W), 0) - chan(0, y * W + wrapi(x - 1, W), 0);
+        o1 = chan(0, wrapi(y + 1, H) * W + x, 0) - chan(0, wrapi(y - 1, H) * W + x, 0);
+    }
+    outd[pix * 2] = o0;
+    outd[pix * 2 + 1] = o1;
+}
+
+// --- The renderers' texels (image.c: 16 bits straight; 8 bits from those, color times alpha when alpha < 255) -----
+
+uint q16(float v) {
+    precise float t = clamp(v, 0.0, 1.0) * 65535.0;
+    precise float r = t + 0.5;
+    return uint(r);
+}
+
+void main() {
+    if (OP == OP_PROC || OP == OP_GEN || OP == OP_FIELD) { // the noise's table, in shared memory (all threads, then the barrier)
+        uint l = gl_LocalInvocationIndex;
+        tg_perm[l] = tg_perm_c[l];
+        tg_perm[l + 256u] = tg_perm_c[l + 256u];
+        barrier();
+    }
+    int x = int(gl_GlobalInvocationID.x), y = int(gl_GlobalInvocationID.y);
+    if (x >= pc.W || y >= pc.H) return;
+    int pix = y * pc.W + x;
+    float u = (float(x) + 0.5) / float(pc.W), v = (float(y) + 0.5) / float(pc.H);
+    if (OP == OP_PROC) {
+        bool grad = IMPL >= TG_GRAD_LINEAR && IMPL <= TG_GRAD_MIRROR;
+        int n = pc.i0; // the parameter count: contrast / balance are the last two
+        outd[pix] = tg_contrast(proc_at(u, v, !grad), P(n - 2), P(n - 1));
+    } else if (OP == OP_GEN) {
+        outd[pix] = gen_pixel(u, v);
+    } else if (OP == OP_BLEND) {
+        int ch = pc.cho, mode = pc.i0;
+        vec4 f = texel(0, pix), b = texel(1, pix), m = vec4(1.0);
+        if (pc.ch2 > 0) m = texel(2, pix);
+        float w = pc.f0 * m.x;
+        if (ch == 1) outd[pix] = b.x + (blend1(mode, f.x, b.x) - b.x) * w;
+        else {
+            for (int c = 0; c < 3; c++) outd[pix * ch + c] = b[c] + (blend1(mode, f[c], b[c]) - b[c]) * w;
+            outd[pix * ch + 3] = b.w;
+        }
+    } else if (OP == OP_PIX) {
+        pix_filter(x, y, pix);
+    } else if (OP == OP_FIELD) {
+        field(x, y, pix);
+    } else if (OP == OP_LUMA) {
+        outd[pix] = luminance0(pix);
+    } else if (OP == OP_COPY) {
+        for (int c = 0; c < pc.cho; c++) outd[pix * pc.cho + c] = chan(0, pix, c);
+    } else if (OP == OP_PACK) {
+        vec4 c = texel(0, pix);
+        if (pc.i0 == 1) {
+            outu[pix * 2] = q16(c.x) | (q16(c.y) << 16u);
+            outu[pix * 2 + 1] = q16(c.z) | (q16(c.w) << 16u);
+        } else {
+            // through 16 bits, as image_texels_from_rgba16 makes the cache's 8-bit texels
+            uint r = (q16(c.x) * 255u + 32767u) / 65535u, g = (q16(c.y) * 255u + 32767u) / 65535u;
+            uint b = (q16(c.z) * 255u + 32767u) / 65535u, a = (q16(c.w) * 255u + 32767u) / 65535u;
+            if (a < 255u) {
+                r = (r * a + 127u) / 255u;
+                g = (g * a + 127u) / 255u;
+                b = (b * a + 127u) / 255u;
+            }
+            outu[pix] = r | (g << 8u) | (b << 16u) | (a << 24u);
+        }
+    }
+}

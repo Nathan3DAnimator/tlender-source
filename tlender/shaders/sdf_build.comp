@@ -1,0 +1,194 @@
+#version 450
+// A collider's signed distance grid made on the GPU from the skinned vertices (src/sdf_gpu.c, S2 of the plan):
+//   mode 0 (a thread per triangle): the closest triangle of every cell in a band around the surface (atomicMin of
+//          distance | triangle) and the winding of the cells' rows along x (atomicAdd at the first cell behind each
+//          crossing; a watertight edge rule, so a closed mesh adds up to zero at the end of every row);
+//   mode 1 (a thread per row): the running sum of the crossings; a row that does not close (an open mesh) has no inside;
+//   mode 2 (a thread per cell): the exact distance to the closest triangle, the sign, the surface's velocity there
+//          (this frame's positions minus the last ones) -> vec4 (velocity, distance) in the set's buffer.
+//   mode 3 (a thread per cell, only for the grids that ask for it: the shape targets of S29): the distances spread
+//          beyond the band, a stride of cells per pass (large strides first, like a jump flood): a cell takes the
+//          smallest |distance of a neighbor at the stride| + the way to it. Written in place while other threads read:
+//          every value written is a valid upper bound, so the races only delay it.
+layout(local_size_x = 64) in;
+
+layout(std430, set = 0, binding = 0) buffer SetBuf { float g_set[]; };
+layout(std430, set = 0, binding = 1) readonly buffer Pos { float g_pos[]; };
+layout(std430, set = 0, binding = 2) readonly buffer Prev { float g_prev[]; };
+layout(std430, set = 0, binding = 3) readonly buffer Tris { uint g_tri[]; };
+layout(std430, set = 0, binding = 4) buffer Keys { uint g_key[]; };
+layout(std430, set = 0, binding = 5) buffer Wind { int g_wind[]; };
+
+layout(push_constant) uniform PC {
+    vec4 lo_cell;      // world position of the center of cell (0, 0, 0), cell size
+    ivec4 dim_off;     // nx, ny, nz, index of the first float of the cells in g_set
+    vec4 par;          // band (m), 1 / dt (0: no velocity), shell thickness (m), 1: the distances will be spread (mode 3)
+    ivec4 cnt;         // mode, triangles, index of the collider's header in g_set (its matrices: +16 now, +28 last), stride
+} pc;
+
+#define QBITS 12u
+#define TBITS 20u
+#define OPEN_ROW (-2147483647 - 1)
+#define FAR 1e9
+
+vec3 xform(int at, vec3 p) {
+    return vec3(g_set[at] * p.x + g_set[at + 1] * p.y + g_set[at + 2] * p.z + g_set[at + 3],
+                g_set[at + 4] * p.x + g_set[at + 5] * p.y + g_set[at + 6] * p.z + g_set[at + 7],
+                g_set[at + 8] * p.x + g_set[at + 9] * p.y + g_set[at + 10] * p.z + g_set[at + 11]);
+}
+vec3 world(uint v) { return xform(pc.cnt.z + 16, vec3(g_pos[3u * v], g_pos[3u * v + 1u], g_pos[3u * v + 2u])); }
+vec3 world_prev(uint v) { return xform(pc.cnt.z + 28, vec3(g_prev[3u * v], g_prev[3u * v + 1u], g_prev[3u * v + 2u])); }
+
+// The closest point of triangle abc to p as barycentric weights (Ericson's regions).
+vec3 closest_bary(vec3 p, vec3 a, vec3 b, vec3 c) {
+    vec3 ab = b - a, ac = c - a, ap = p - a;
+    float d1 = dot(ab, ap), d2 = dot(ac, ap);
+    if (d1 <= 0.0 && d2 <= 0.0) return vec3(1.0, 0.0, 0.0);
+    vec3 bp = p - b;
+    float d3 = dot(ab, bp), d4 = dot(ac, bp);
+    if (d3 >= 0.0 && d4 <= d3) return vec3(0.0, 1.0, 0.0);
+    float vc = d1 * d4 - d3 * d2;
+    if (vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0) {
+        float v = d1 / max(d1 - d3, 1e-30);
+        return vec3(1.0 - v, v, 0.0);
+    }
+    vec3 cp = p - c;
+    float d5 = dot(ab, cp), d6 = dot(ac, cp);
+    if (d6 >= 0.0 && d5 <= d6) return vec3(0.0, 0.0, 1.0);
+    float vb = d5 * d2 - d1 * d6;
+    if (vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0) {
+        float w = d2 / max(d2 - d6, 1e-30);
+        return vec3(1.0 - w, 0.0, w);
+    }
+    float va = d3 * d6 - d5 * d4;
+    if (va <= 0.0 && (d4 - d3) >= 0.0 && (d5 - d6) >= 0.0) {
+        float w = (d4 - d3) / max((d4 - d3) + (d5 - d6), 1e-30);
+        return vec3(0.0, 1.0 - w, w);
+    }
+    float den = 1.0 / max(va + vb + vc, 1e-30);
+    float v = vb * den, w = vc * den;
+    return vec3(1.0 - v - w, v, w);
+}
+
+// The edge p -> q seen from x: its value at s is computed with the two ends always in the same order, so the two
+// triangles of an edge get the same number with opposite signs; on the edge itself one of them takes the point.
+bool edge_in(vec2 p, vec2 q, vec2 s, float orient) {
+    bool swap = q.x < p.x || (q.x == p.x && q.y < p.y);
+    vec2 a = swap ? q : p, b = swap ? p : q;
+    float e = (b.x - a.x) * (s.y - a.y) - (b.y - a.y) * (s.x - a.x);
+    if (swap) e = -e;
+    e *= orient;
+    if (e > 0.0) return true;
+    if (e < 0.0) return false;
+    return swap != (orient < 0.0);
+}
+
+void splat(uint t) {
+    uint ia = g_tri[3u * t], ib = g_tri[3u * t + 1u], ic = g_tri[3u * t + 2u];
+    vec3 lo = pc.lo_cell.xyz;
+    float h = pc.lo_cell.w, inv = 1.0 / h;
+    ivec3 dim = pc.dim_off.xyz;
+    // grid coordinates (cell centers at the integers)
+    vec3 a = (world(ia) - lo) * inv, b = (world(ib) - lo) * inv, c = (world(ic) - lo) * inv;
+    float band = pc.par.x * inv; // in cells
+    vec3 bmin = min(a, min(b, c)), bmax = max(a, max(b, c));
+    ivec3 c0 = max(ivec3(ceil(bmin - band)), ivec3(0)), c1 = min(ivec3(floor(bmax + band)), dim - 1);
+    float qs = float((1u << QBITS) - 1u) / band;
+    for (int z = c0.z; z <= c1.z; z++)
+        for (int y = c0.y; y <= c1.y; y++)
+            for (int x = c0.x; x <= c1.x; x++) {
+                vec3 p = vec3(x, y, z);
+                vec3 w = closest_bary(p, a, b, c);
+                float d = distance(p, w.x * a + w.y * b + w.z * c);
+                if (d >= band) continue;
+                uint key = (uint(d * qs) << TBITS) | t;
+                atomicMin(g_key[x + dim.x * (y + dim.y * z)], key);
+            }
+    // the crossings of the rows along +x: the triangle seen in (y, z)
+    vec2 pa = a.yz, pb = b.yz, pcc = c.yz;
+    float area = (pb.x - pa.x) * (pcc.y - pa.y) - (pb.y - pa.y) * (pcc.x - pa.x);
+    if (area == 0.0) return;
+    float orient = area > 0.0 ? 1.0 : -1.0;
+    ivec2 r0 = max(ivec2(ceil(min(pa, min(pb, pcc)))), ivec2(0));
+    ivec2 r1 = min(ivec2(floor(max(pa, max(pb, pcc)))), dim.yz - 1);
+    for (int z = r0.y; z <= r1.y; z++)
+        for (int y = r0.x; y <= r1.x; y++) {
+            vec2 s = vec2(y, z);
+            if (!edge_in(pa, pb, s, orient) || !edge_in(pb, pcc, s, orient) || !edge_in(pcc, pa, s, orient)) continue;
+            // x of the triangle's plane over (y, z)
+            float wb = ((s.x - pa.x) * (pcc.y - pa.y) - (s.y - pa.y) * (pcc.x - pa.x)) / area;
+            float wc = ((pb.x - pa.x) * (s.y - pa.y) - (pb.y - pa.y) * (s.x - pa.x)) / area;
+            float xh = a.x + wb * (b.x - a.x) + wc * (c.x - a.x);
+            int x = max(int(floor(xh)) + 1, 0); // the first cell whose center is behind the crossing
+            if (x >= dim.x) continue;
+            atomicAdd(g_wind[x + dim.x * (y + dim.y * z)], area > 0.0 ? 1 : -1);
+        }
+}
+
+void row(uint r) {
+    ivec3 dim = pc.dim_off.xyz;
+    if (r >= uint(dim.y * dim.z)) return;
+    int base = int(r) * dim.x, sum = 0;
+    for (int x = 0; x < dim.x; x++) sum += g_wind[base + x];
+    bool open = sum != 0;
+    sum = 0;
+    for (int x = 0; x < dim.x; x++) {
+        sum += g_wind[base + x];
+        g_wind[base + x] = open ? OPEN_ROW : sum;
+    }
+}
+
+void cell(uint i) {
+    ivec3 dim = pc.dim_off.xyz;
+    if (i >= uint(dim.x * dim.y * dim.z)) return;
+    uint key = g_key[i];
+    int wind = g_wind[i];
+    bool inside = wind != 0 && wind != OPEN_ROW;
+    float band = pc.par.x;
+    vec3 vel = vec3(0.0);
+    float d = pc.par.w != 0.0 ? FAR : band; // beyond the band: the band itself, or "unknown" until the spread
+    if (key != 0xffffffffu) {
+        uint t = key & ((1u << TBITS) - 1u);
+        uint ia = g_tri[3u * t], ib = g_tri[3u * t + 1u], ic = g_tri[3u * t + 2u];
+        ivec3 ci = ivec3(int(i) % dim.x, (int(i) / dim.x) % dim.y, int(i) / (dim.x * dim.y));
+        vec3 p = pc.lo_cell.xyz + vec3(ci) * pc.lo_cell.w;
+        vec3 a = world(ia), b = world(ib), c = world(ic);
+        vec3 w = closest_bary(p, a, b, c);
+        d = min(distance(p, w.x * a + w.y * b + w.z * c), band);
+        if (pc.par.y > 0.0)
+            vel = (w.x * (a - world_prev(ia)) + w.y * (b - world_prev(ib)) + w.z * (c - world_prev(ic))) * pc.par.y;
+    }
+    // an open mesh has no inside in the rows that do not close: there it is a shell of the thickness
+    float sd = inside ? -d : (wind == OPEN_ROW ? d - pc.par.z : d);
+    uint o = uint(pc.dim_off.w) + 4u * i;
+    g_set[o] = vel.x, g_set[o + 1u] = vel.y, g_set[o + 2u] = vel.z, g_set[o + 3u] = sd;
+}
+
+void spread(uint i) {
+    ivec3 dim = pc.dim_off.xyz;
+    if (i >= uint(dim.x * dim.y * dim.z)) return;
+    uint o = uint(pc.dim_off.w) + 4u * i + 3u;
+    float sd = g_set[o], d = abs(sd);
+    if (d < pc.par.x * 0.999) return; // within the band: exact, kept
+    ivec3 c = ivec3(int(i) % dim.x, (int(i) / dim.x) % dim.y, int(i) / (dim.x * dim.y));
+    int s = pc.cnt.w;
+    float h = pc.lo_cell.w * float(s), best = d;
+    for (int k = 0; k < 27; k++) {
+        ivec3 e = ivec3(k % 3 - 1, (k / 3) % 3 - 1, k / 9 - 1);
+        if (e == ivec3(0)) continue;
+        ivec3 n = c + e * s;
+        if (any(lessThan(n, ivec3(0))) || any(greaterThanEqual(n, dim))) continue;
+        float dn = abs(g_set[uint(pc.dim_off.w) + 4u * uint(n.x + dim.x * (n.y + dim.y * n.z)) + 3u]);
+        best = min(best, dn + h * length(vec3(e)));
+    }
+    if (best < d) g_set[o] = sd < 0.0 ? -best : best;
+}
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (pc.cnt.x == 0) {
+        if (i < uint(pc.cnt.y)) splat(i);
+    } else if (pc.cnt.x == 1) row(i);
+    else if (pc.cnt.x == 2) cell(i);
+    else spread(i);
+}

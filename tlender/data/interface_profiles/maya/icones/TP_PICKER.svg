@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tlender, perfil Maya: conta-gotas (desenho próprio, tools/gen_maya_icons.py) -->
+  <circle cx="15" cy="18" r="11" fill="#c9a77c" stroke="#1b2430" stroke-width="1"/><ellipse cx="16.98" cy="20.75" rx="8.25" ry="6.6" fill="#8e6e4a" opacity="0.55"/><ellipse cx="11.7" cy="14.15" rx="4.62" ry="3.3" fill="#efd7b2"/><circle cx="15" cy="18" r="11" fill="none" stroke="#1b2430" stroke-width="1"/>
+  <polygon points="17,15 26,6 29,9 20,18" fill="#dfe6ee" stroke="#1b2430" stroke-width="0.9" stroke-linejoin="round"/>
+  <line x1="17" y1="15" x2="10" y2="22" stroke="#1b2430" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="9" cy="23" r="2" fill="#e04848"/>
+</svg>

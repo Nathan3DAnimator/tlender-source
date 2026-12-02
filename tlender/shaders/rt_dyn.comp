@@ -1,0 +1,100 @@
+#version 460
+// Real-time engine: the triangles of the objects that changed this frame (rt_dynamic.c). Pass 0, over the ranges of
+// triangles: a rigid move transforms the triangles as converted (so nothing drifts however long an object is dragged);
+// an object that deforms (or moves, once it deformed) gets its triangles made again from its corners (the GPU skinning's
+// output, or the CPU's) and its matrix now. Pass 1, over the ranges of clusters: their bounds again. The bottom levels
+// are refitted after it (or only their instances move).
+#extension GL_GOOGLE_include_directive : require
+#include "rt_common.glsl"
+
+layout(local_size_x = 64) in;
+layout(std430, set = 0, binding = B_VERTS) buffer Verts { float g_verts[]; };
+layout(std430, set = 0, binding = B_ATTR) buffer Attr { float g_attr[]; };
+layout(std430, set = 0, binding = B_VERTS0) readonly buffer Verts0 { float g_verts0[]; };
+layout(std430, set = 0, binding = B_ATTR0) readonly buffer Attr0 { float g_attr0[]; };
+layout(std430, set = 0, binding = B_XFORM) readonly buffer Xform { float g_xf[]; }; // RT_XF per object
+layout(std430, set = 0, binding = B_CLUSTERS) buffer Clusters { uint g_clusters[]; };
+layout(std430, set = 0, binding = B_CORNERS) readonly buffer Corners { float g_corners[]; }; // 6 per corner
+layout(std430, set = 0, binding = B_DYN) readonly buffer Dyn { uint g_dyn[]; };          // 4 per triangle
+layout(std430, set = 0, binding = B_RANGES) readonly buffer Ranges { uint g_ranges[]; };
+
+#define ATTR 20
+#define XF 48
+#define RANGE_WORDS 8
+
+// The range of a thread: the last one whose start is not past it.
+uint find_range(uint gid, uint n, uint base) {
+    uint lo = 0u, hi = n - 1u;
+    while (lo < hi) {
+        uint mid = (lo + hi + 1u) / 2u;
+        if (g_ranges[base + mid * RANGE_WORDS] <= gid) lo = mid;
+        else hi = mid - 1u;
+    }
+    return base + lo * RANGE_WORDS;
+}
+
+vec3 xf_point(int b, vec3 p) { // rows at b
+    return vec3(dot(vec4(g_xf[b], g_xf[b + 1], g_xf[b + 2], g_xf[b + 3]), vec4(p, 1.0)),
+                dot(vec4(g_xf[b + 4], g_xf[b + 5], g_xf[b + 6], g_xf[b + 7]), vec4(p, 1.0)),
+                dot(vec4(g_xf[b + 8], g_xf[b + 9], g_xf[b + 10], g_xf[b + 11]), vec4(p, 1.0)));
+}
+vec3 xf_normal(int b, vec3 n) { // 3x3 rows at b
+    vec3 m = vec3(dot(vec3(g_xf[b], g_xf[b + 1], g_xf[b + 2]), n), dot(vec3(g_xf[b + 3], g_xf[b + 4], g_xf[b + 5]), n),
+                  dot(vec3(g_xf[b + 6], g_xf[b + 7], g_xf[b + 8]), n));
+    float l = length(m);
+    return l > 0.0 ? m / l : n;
+}
+
+void main() {
+    uint gid = gl_GlobalInvocationID.x;
+    uint n = uint(PC.a.y), base = uint(PC.a.z), total = uint(PC.a.w);
+    if (gid >= total || n == 0u) return;
+    uint e = find_range(gid, n, base);
+    uint j = gid - g_ranges[e], first = g_ranges[e + 1u], mode = g_ranges[e + 3u];
+    int obj = int(g_ranges[e + 4u]);
+    int b = obj * XF;
+    if (PC.a.x == 0) {
+        uint t = first + j;
+        if (mode == 0u) { // rigid: from the triangles as converted
+            for (uint c = 0u; c < 3u; c++) {
+                uint v = t * 9u + c * 3u;
+                vec3 p = xf_point(b, vec3(g_verts0[v], g_verts0[v + 1u], g_verts0[v + 2u]));
+                g_verts[v] = p.x, g_verts[v + 1u] = p.y, g_verts[v + 2u] = p.z;
+                uint a = t * ATTR + c * 3u;
+                vec3 m = xf_normal(b + 12, vec3(g_attr0[a], g_attr0[a + 1u], g_attr0[a + 2u]));
+                g_attr[a] = m.x, g_attr[a + 1u] = m.y, g_attr[a + 2u] = m.z;
+            }
+        } else { // from the corners, with the matrix now
+            uint d = (g_ranges[e + 5u] + j) * 4u;
+            t = g_dyn[d];
+            for (uint c = 0u; c < 3u; c++) {
+                uint k = g_dyn[d + 1u + c] * 6u;
+                vec3 p = xf_point(b + 24, vec3(g_corners[k], g_corners[k + 1u], g_corners[k + 2u]));
+                vec3 m = xf_normal(b + 36, vec3(g_corners[k + 3u], g_corners[k + 4u], g_corners[k + 5u]));
+                uint v = t * 9u + c * 3u;
+                g_verts[v] = p.x, g_verts[v + 1u] = p.y, g_verts[v + 2u] = p.z;
+                uint a = t * ATTR + c * 3u;
+                g_attr[a] = m.x, g_attr[a + 1u] = m.y, g_attr[a + 2u] = m.z;
+            }
+        }
+        return;
+    }
+    // a cluster of a changed object: its bounds again
+    uint i = first + j;
+    uint f = g_clusters[i * 8u + 6u], count = g_clusters[i * 8u + 7u];
+    vec3 lo = vec3(1e30), hi = vec3(-1e30);
+    for (uint t = f; t < f + count; t++)
+        for (uint c = 0u; c < 3u; c++) {
+            uint v = t * 9u + c * 3u;
+            vec3 p = vec3(g_verts[v], g_verts[v + 1u], g_verts[v + 2u]);
+            lo = min(lo, p);
+            hi = max(hi, p);
+        }
+    uvec3 la = floatBitsToUint(lo), hb = floatBitsToUint(hi);
+    g_clusters[i * 8u] = la.x;
+    g_clusters[i * 8u + 1u] = la.y;
+    g_clusters[i * 8u + 2u] = la.z;
+    g_clusters[i * 8u + 3u] = hb.x;
+    g_clusters[i * 8u + 4u] = hb.y;
+    g_clusters[i * 8u + 5u] = hb.z;
+}

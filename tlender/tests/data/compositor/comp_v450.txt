@@ -1,0 +1,77 @@
+version 4 5
+use_compositing 1
+nodes 10
+node CompositorNodeRLayers Render Layers
+node CompositorNodeGlare Glare
+in Image 1 1 1 1
+in Highlights Threshold 1
+in Highlights Smoothness 0.1
+in Clamp Highlights 0
+in Maximum Highlights 10
+in Strength 1
+in Saturation 1
+in Tint 1 1 1 1
+in Size 0.5
+in Streaks 4
+in Streaks Angle 0
+in Iterations 3
+in Fade 0.9
+in Color Modulation 0.25
+in Diagonal Star 1
+node CompositorNodeColorBalance Color Balance
+in Fac 1
+in Image 1 1 1 1
+in Base Lift 0
+in Color Lift 1 1 1 1
+in Base Gamma 1
+in Color Gamma 1 1 1 1
+in Base Gain 1
+in Color Gain 1 1 1 1
+in Base Offset 0
+in Color Offset 0 0 0 1
+in Base Power 1
+in Color Power 1 1 1 1
+in Base Slope 1
+in Color Slope 1 1 1 1
+in Input Temperature 6500
+in Input Tint 10
+in Output Temperature 6500
+in Output Tint 10
+node CompositorNodeBlur Blur
+in Image 1 1 1 1
+in Size 6 4
+in Extend Bounds 0
+in Separable 1
+node CompositorNodeCurveRGB RGB Curves
+in Fac 0.8
+in Image 1 1 1 1
+in Black Level 0 0 0 1
+in White Level 1 1 1 1
+node ShaderNodeMath Math
+in Value 0.5
+in Value_001 0.25
+in Value_002 0.5
+node CompositorNodeDefocus Defocus
+in Image 1 1 1 1
+in Z 1
+node CompositorNodeViewer Viewer
+in Image 0 0 0 1
+node CompositorNodeLensdist Lens Distortion
+in Image 1 1 1 1
+in Distortion 0
+in Dispersion 0
+in Jitter 0
+in Fit 0
+node CompositorNodeComposite Composite
+in Image 0 0 0 1
+links 10
+link Render Layers Image Glare Image
+link Glare Image Color Balance Image
+link Color Balance Image Blur Image
+link Blur Image Defocus Image
+link Render Layers Alpha Math Value
+link Math Value Defocus Z
+link Defocus Image Composite Image
+link Color Balance Image RGB Curves Image
+link RGB Curves Image Lens Distortion Image
+link Lens Distortion Image Viewer Image

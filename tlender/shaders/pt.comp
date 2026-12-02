@@ -1,0 +1,377 @@
+#version 460
+// GPU path tracer: the shared shading kernel (src/kernel/, also compiled into render.c) with
+// rays traced by VK_KHR_ray_query against one TLAS (RT cores on RTX GPUs).
+#extension GL_EXT_ray_query : require
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 0, binding = 0) uniform accelerationStructureEXT tlas;
+layout(std430, set = 0, binding = 1) readonly buffer KFloats { float g_kfloats[]; }; // kernel data
+layout(std430, set = 0, binding = 2) readonly buffer Verts { float g_verts[]; };     // 9 per triangle
+layout(std430, set = 0, binding = 3) readonly buffer Attr { float g_attr[]; };       // RENDER_TRI_ATTR per triangle
+layout(std430, set = 0, binding = 4) buffer Accum { vec4 accum[]; };                // rgb sum, sample count
+layout(std430, set = 0, binding = 5) buffer Aux { vec4 aux[]; };                    // albedo, normal sums (w: the Vector pass); then the alpha sums (x)
+layout(std430, set = 0, binding = 6) readonly buffer Tex { uint g_tex[]; };          // image texels (RGBA8)
+// Render X: even samples' rgb sum and a converged flag (w) per pixel, the irradiance cache, the count of pixels
+// still sampling (written by the adaptive check, read by the host).
+layout(std430, set = 0, binding = 7) buffer Even { vec4 g_even[]; };
+layout(std430, set = 0, binding = 8) coherent buffer Cache { uint g_cache[]; }; // finished, then being built
+layout(std430, set = 0, binding = 9) buffer Stats { uint g_active; };
+// Motion blur: the rigid moving objects' triangles in their own space, side by side (kernel_motion.h, KMO_SHIFT); bound to
+// the main TLAS when there are none.
+layout(set = 0, binding = 10) uniform accelerationStructureEXT otlas;
+// DLSS Ray Reconstruction guides of the first surface (dlss.h, dlss_view.c), 4 per pixel: diffuse albedo and roughness,
+// specular albedo (w: 1), position (w: 1), shading normal. Written by the pixel's first sample, traced through the pixel
+// center: DLSS-RR wants noise-free guides (an average of jittered samples is noisy at the edges).
+layout(std430, set = 0, binding = 11) buffer Guides { vec4 g_guides[]; };
+
+#define MODE_RENDER 0
+#define MODE_ADAPTIVE 2 // marks the pixels whose noise is under the threshold
+
+layout(push_constant) uniform PC {
+    ivec4 dims; // width, height, first sample index, samples in this dispatch
+    ivec4 mode; // MODE_*, cache prepass iteration, adaptive sampling on, DLSS guides on
+} pc;
+
+// Sun, spot and area lights (KD_FLAG_LAMPS): 0 lets the driver drop their code from the pipeline.
+layout(constant_id = 0) const int kfeature_lamps = 1;
+#define KERNEL_FEATURE_LAMPS kfeature_lamps
+// Render X (KD_ENGINE): same, for the Ray Tracing engine.
+layout(constant_id = 1) const int kfeature_renderx = 1;
+#define KERNEL_FEATURE_RENDERX kfeature_renderx
+// Smooth shading (KD_FLAG_SMOOTH): same, for scenes with only flat faces.
+layout(constant_id = 2) const int kfeature_smooth = 1;
+#define KERNEL_FEATURE_SMOOTH kfeature_smooth
+// Spheres (KD_FLAG_SPHERES, particles) and the moving triangles of motion blur: same; their boxes are other instances of
+// the TLAS, hit in the query loop (BOX_CANDIDATE).
+layout(constant_id = 3) const int kfeature_spheres = 1;
+#define KERNEL_FEATURE_SPHERES kfeature_spheres
+// Lighting extras (IES, gobos, spread, portals, light and shadow linking, light channels): same (with them in, the module
+// is 50% bigger and bench-heavy was ~5% slower, though it uses none of them).
+layout(constant_id = 6) const int kfeature_light_extra = 1;
+#define KERNEL_FEATURE_LIGHT_EXTRA kfeature_light_extra
+// Hair closures and the primitives' info records (KD_FLAG_HAIR): modules of their own (-DKERNEL_HAIR_MODULE, pt_h*), not
+// a specialization constant: with one the driver kept part of the unreachable hair code (bench-heavy 1.5% slower).
+#if defined(KERNEL_HAIR_MODULE) && KERNEL_HAIR_MODULE != 0
+#define KERNEL_FEATURE_HAIR 1
+#else
+#define KERNEL_FEATURE_HAIR 0
+#endif
+// Node groups (SVMG_*, kernel_svm_types.h) the scene's programs use: the driver drops the interpreter's other cases, so a
+// scene's pipeline compiles in a fraction of the time of the one with every node (the fallback while it compiles).
+layout(constant_id = 5) const uint kfeature_nodes = 0x7FFFFu; // SVMG_ALL
+#define KERNEL_NODE_GROUPS kfeature_nodes
+// Subsurface scattering by random walk (KD_FLAG_SSS, kernel_subsurface.h): 0 renders subsurface lobes as diffuse and
+// drops the walk from the path loop.
+layout(constant_id = 7) const int kfeature_sss = 1;
+#define KERNEL_FEATURE_SSS kfeature_sss
+
+#define KERNEL_GLSL
+#include "kernel/kernel_types.h"
+
+#define RENDER_TRI_ATTR 20
+
+float kfetch(int kg, int i) { return g_kfloats[i]; }
+uint ktex_fetch(int kg, int i) { return g_tex[i]; }
+
+// The path's time in the shutter (motion blur, kernel_motion.h): camera_ray sets it.
+float g_ray_time = 0.5;
+float ktime(int kg) { return g_ray_time; }
+void kset_time(int kg, float t) { g_ray_time = t; }
+#include "kernel/kernel_motion.h"
+
+KTriangle fetch_triangle(int kg, int prim) {
+    int p = prim * 9, a = prim * RENDER_TRI_ATTR;
+    KTriangle t;
+    t.p0 = vec3(g_verts[p], g_verts[p + 1], g_verts[p + 2]);
+    t.p1 = vec3(g_verts[p + 3], g_verts[p + 4], g_verts[p + 5]);
+    t.p2 = vec3(g_verts[p + 6], g_verts[p + 7], g_verts[p + 8]);
+    t.n0 = vec3(g_attr[a], g_attr[a + 1], g_attr[a + 2]);
+    t.n1 = vec3(g_attr[a + 3], g_attr[a + 4], g_attr[a + 5]);
+    t.n2 = vec3(g_attr[a + 6], g_attr[a + 7], g_attr[a + 8]);
+    t.uv0 = vec2(g_attr[a + 9], g_attr[a + 10]);
+    t.uv1 = vec2(g_attr[a + 11], g_attr[a + 12]);
+    t.uv2 = vec2(g_attr[a + 13], g_attr[a + 14]);
+    t.mat = floatBitsToInt(g_attr[a + 15]);
+    t.object = floatBitsToInt(g_attr[a + 16]);
+    t.light = floatBitsToInt(g_attr[a + 17]);
+    // Only hair ribbons carry an info record and a kind (meshes: 0, 0): scenes without hair skip the loads
+    t.info = KERNEL_FEATURE_HAIR != 0 ? floatBitsToInt(g_attr[a + 18]) : 0;
+    t.kind = KERNEL_FEATURE_HAIR != 0 ? floatBitsToInt(g_attr[a + 19]) : KPRIM_MESH;
+    // A moving triangle (motion blur: its scenes take the spheres' variants) at the path's time
+    if (KERNEL_FEATURE_SPHERES != 0 && mb_moving(kg, prim)) t = mb_triangle(kg, t, prim, g_ray_time);
+    return t;
+}
+
+int num_tris() { return floatBitsToInt(g_kfloats[KD_OFFSET + KD_NUM_TRIS]); }
+
+// The TLAS's instances: the static triangles (mask 1), the spheres (2, custom index 0) and, with motion blur, the boxes of
+// each time segment (4 << segment): the deforming objects' triangles' (custom index 1) and the rigid objects' (2). A ray
+// visits the segment of its time only.
+uint ray_mask() {
+    if (KERNEL_FEATURE_SPHERES == 0 || kd_int(0, KD_MB_COUNT) == 0 || !mb_blur(0)) return 0xFFu;
+    int segs = kd_int(0, KD_MB_STEPS) - 1;
+    int seg = clamp(int(floor(g_ray_time * float(segs))), 0, segs - 1);
+    return 3u | (4u << uint(seg));
+}
+
+// A box candidate in front of the closest hit so far: a sphere, a deforming triangle at the path's time, or a rigid object,
+// whose triangles are traced in its space with the ray taken there at the path's time (a second ray query on otlas,
+// limited to the object's bounds, which no other object's overlap there). The closest generated hit's primitive and
+// barycentrics go to gp, gu, gv (a macro: ray query objects can't be function parameters).
+#define BOX_CANDIDATE(rq, o, d, tmax, gp, gu, gv, nflags) {                                                                \
+    float tc_ = rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT ? rayQueryGetIntersectionTEXT(rq, true) : tmax; \
+    int pi_ = rayQueryGetIntersectionPrimitiveIndexEXT(rq, false);                                                         \
+    if (rayQueryGetIntersectionInstanceCustomIndexEXT(rq, false) == 0) {                                                  \
+        int sp_ = (num_tris() + pi_) * 9;                                                                                  \
+        float th_ = ksphere_intersect(o, d, mb_sphere_center(0, vec3(g_verts[sp_], g_verts[sp_ + 1], g_verts[sp_ + 2]), vec3(g_verts[sp_ + 4], g_verts[sp_ + 5], g_verts[sp_ + 6])), g_verts[sp_ + 3], 0.0, tc_); \
+        if (th_ > 0.0) {                                                                                                   \
+            rayQueryGenerateIntersectionEXT(rq, th_);                                                                     \
+            gp = num_tris() + pi_;                                                                                         \
+            gu = 0.0;                                                                                                      \
+            gv = 0.0;                                                                                                      \
+        }                                                                                                                  \
+    } else if (rayQueryGetIntersectionInstanceCustomIndexEXT(rq, false) == 2) {                                           \
+        MbObjRay or_ = mb_object_ray(0, pi_, g_ray_time, o, d, tc_);                                                      \
+        if (or_.tn < or_.tf) {                                                                                             \
+            vec3 sh_ = kfetch3(0, mb_object_base(0, pi_) + KMO_SHIFT);                                                     \
+            rayQueryEXT rq2_;                                                                                              \
+            rayQueryInitializeEXT(rq2_, otlas, nflags, 0xFFu, or_.o + sh_, or_.tn, or_.d, or_.tf);                         \
+            while (rayQueryProceedEXT(rq2_)) {}                                                                            \
+            if (rayQueryGetIntersectionTypeEXT(rq2_, true) == gl_RayQueryCommittedIntersectionTriangleEXT) {               \
+                rayQueryGenerateIntersectionEXT(rq, rayQueryGetIntersectionTEXT(rq2_, true));                             \
+                gp = kd_int(0, KD_MB_FIRST) + rayQueryGetIntersectionPrimitiveIndexEXT(rq2_, true);                        \
+                vec2 b2_ = rayQueryGetIntersectionBarycentricsEXT(rq2_, true);                                            \
+                gu = b2_.x;                                                                                                \
+                gv = b2_.y;                                                                                                \
+            }                                                                                                              \
+        }                                                                                                                  \
+    } else {                                                                                                               \
+        int mp_ = kd_int(0, KD_MB_FIRST) + pi_;                                                                            \
+        MbHit mh_ = mb_intersect(0, mp_, g_ray_time, o, d, tc_);                                                          \
+        if (mh_.hit) {                                                                                                     \
+            rayQueryGenerateIntersectionEXT(rq, mh_.t);                                                                   \
+            gp = mp_;                                                                                                      \
+            gu = mh_.u;                                                                                                    \
+            gv = mh_.v;                                                                                                    \
+        }                                                                                                                  \
+    }                                                                                                                      \
+}
+
+Hit scene_intersect(int kg, vec3 o, vec3 d, float tmax) {
+    rayQueryEXT rq;
+    rayQueryInitializeEXT(rq, tlas, gl_RayFlagsOpaqueEXT, ray_mask(), o, 0.0, d, tmax);
+    int gp = 0;
+    float gu = 0.0, gv = 0.0;
+    while (rayQueryProceedEXT(rq))
+        if (KERNEL_FEATURE_SPHERES != 0 && rayQueryGetIntersectionTypeEXT(rq, false) == gl_RayQueryCandidateIntersectionAABBEXT)
+            BOX_CANDIDATE(rq, o, d, tmax, gp, gu, gv, gl_RayFlagsOpaqueEXT)
+    Hit h;
+    uint ct = rayQueryGetIntersectionTypeEXT(rq, true);
+    h.hit = ct == gl_RayQueryCommittedIntersectionTriangleEXT || ct == gl_RayQueryCommittedIntersectionGeneratedEXT;
+    h.t = 0.0;
+    h.prim = 0;
+    h.u = h.v = 0.0;
+    if (ct == gl_RayQueryCommittedIntersectionGeneratedEXT) {
+        h.t = rayQueryGetIntersectionTEXT(rq, true);
+        h.prim = gp;
+        h.u = gu;
+        h.v = gv;
+    } else if (h.hit) {
+        h.t = rayQueryGetIntersectionTEXT(rq, true);
+        h.prim = rayQueryGetIntersectionPrimitiveIndexEXT(rq, true);
+        vec2 b = rayQueryGetIntersectionBarycentricsEXT(rq, true);
+        h.u = b.x;
+        h.v = b.y;
+    }
+    return h;
+}
+
+bool scene_occluded(int kg, vec3 o, vec3 d, float tmax) {
+    rayQueryEXT rq;
+    rayQueryInitializeEXT(rq, tlas, gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT, ray_mask(), o, 0.0, d, tmax);
+    int gp = 0;
+    float gu = 0.0, gv = 0.0;
+    while (rayQueryProceedEXT(rq))
+        if (KERNEL_FEATURE_SPHERES != 0 && rayQueryGetIntersectionTypeEXT(rq, false) == gl_RayQueryCandidateIntersectionAABBEXT)
+            BOX_CANDIDATE(rq, o, d, tmax, gp, gu, gv, gl_RayFlagsOpaqueEXT | gl_RayFlagsTerminateOnFirstHitEXT)
+    return rayQueryGetIntersectionTypeEXT(rq, true) != gl_RayQueryCommittedIntersectionNoneEXT;
+}
+
+// The cache buffer holds the finished cache, then the table being built (kernel_globals.h).
+#define CACHE_BUILD (RX_CACHE_ENTRIES * RX_CACHE_STRIDE)
+uint kcache_load(int kg, int i) { return g_cache[i]; }
+uint kcache_wload(int kg, int i) { return g_cache[CACHE_BUILD + i]; }
+uint kcache_cas(int kg, int i, uint expected, uint desired) {
+    return atomicCompSwap(g_cache[CACHE_BUILD + i], expected, desired);
+}
+uint kcache_add(int kg, int i, uint v) { return atomicAdd(g_cache[CACHE_BUILD + i], v); }
+
+// Light channels (light groups, the light mixer; KD_FLAG_LIGHTGROUPS): after the image in the accumulation buffer, one
+// block of pixels per channel. One invocation per pixel: no atomics.
+uint g_lg_pixel;
+#define KERNEL_LIGHTGROUPS_IMPL
+void kernel_lightgroup_add(int kg, int channel, vec3 c) {
+    if (channel < 0) return;
+    uint n = uint(pc.dims.x * pc.dims.y);
+    accum[(uint(channel) + 1u) * n + g_lg_pixel] += vec4(c, 0.0);
+}
+
+bool g_guide_on; // this sample writes the guides (DLSS on and the pixel's first sample)
+void guides_add(Closure c, vec3 P, vec3 N, vec3 d); // defined after the kernel (it reads g_lobes)
+#define KERNEL_GUIDES_ADD(kg, c, P, N, d) guides_add(c, P, N, d)
+#include "kernel/kernel_integrator.h"
+
+// The ray through a pixel's center (camera_ray without the jitter): the DLSS guides' sample. With motion blur it is
+// the middle of the shutter (the row's time with a rolling shutter), always the same: before, the guides' sample took
+// camera_ray's jittered ray at a random time, and DLSS saw guides as noisy as one sample (pixelated noise on what moves).
+// Shift and clipping as camera_ray (kernel_camera.h); a panoramic camera takes camera_ray's own sample.
+Ray center_ray(int px, int py) {
+    int w = kd_int(0, KD_WIDTH), type = kd_int(0, KD_CAM_ORTHO);
+    if (type != KCAM_PERSP && type != KCAM_ORTHO) return camera_ray(0, px, py, hash_u32(uint(py * w + px)), 0);
+    float h = float(kd_int(0, KD_HEIGHT));
+    float sx = (float(px) + 0.5) / float(w) * 2.0 - 1.0, sy = 1.0 - (float(py) + 0.5) / h * 2.0;
+    vec3 cpos = kd_vec3(0, KD_CAM_POS), cfwd = kd_vec3(0, KD_CAM_FWD);
+    vec3 cright = kd_vec3(0, KD_CAM_RIGHT), cup = kd_vec3(0, KD_CAM_UP);
+    float half_w = kd_float(0, KD_CAM_HALF_W), half_h = kd_float(0, KD_CAM_HALF_H);
+    float off_x = kd_float(0, KD_CAM_OFF_X), off_y = kd_float(0, KD_CAM_OFF_Y);
+    if (kd_int(0, KD_MB_STEPS) > 0 && mb_blur(0)) {
+        int mbf = kd_int(0, KD_MB_FLAGS); // the sensor line of the pixel (kernel_camera.h)
+        float line = (mbf & KD_MB_ROLL_COLUMNS) != 0 ? float(px) + 0.5 : float(py) + 0.5;
+        float lines = (mbf & KD_MB_ROLL_COLUMNS) != 0 ? float(w) : h;
+        if ((mbf & KD_MB_ROLL_REVERSE) != 0) line = lines - line;
+        float t = mb_sample_time(0, 0.5, line, lines);
+        kset_time(0, t);
+        MbCamera c = mb_camera(0, t);
+        cpos = c.pos;
+        cfwd = c.fwd;
+        cright = c.right;
+        cup = c.up;
+        off_x *= half_w != 0.0 ? c.half_w / half_w : 1.0;
+        off_y *= half_h != 0.0 ? c.half_h / half_h : 1.0;
+        half_w = c.half_w;
+        half_h = c.half_h;
+    }
+    float cx = sx * half_w + off_x;
+    float cy = sy * half_h + off_y;
+    vec3 off = cright * cx + cup * cy;
+    float near = kd_float(0, KD_CAM_CLIP_NEAR), clen = kd_float(0, KD_CAM_CLIP_LEN);
+    Ray r;
+    if (type == KCAM_ORTHO) {
+        r.d = cfwd;
+        r.o = cpos + off + cfwd * near;
+        r.tmax = clen > 0.0 ? clen : K_INF;
+    } else {
+        vec3 pin = cfwd + off;
+        float zinv = length(pin);
+        r.d = pin / zinv;
+        r.o = cpos + r.d * (near * zinv);
+        r.tmax = clen > 0.0 ? clen * zinv : K_INF;
+    }
+    return r;
+}
+
+// The DLSS guides (KERNEL_GUIDES_ADD, kernel_integrator.h): what the first surface reflects, split into a diffuse and a
+// specular albedo (the GGX and glass lobes through Karis' analytic environment BRDF), their roughness, and where it is.
+void guides_add(Closure c, vec3 P, vec3 N, vec3 d) {
+    if (!g_guide_on) return;
+    vec3 diff = vec3(0.0), spec = vec3(0.0);
+    float rough = 0.0, rw = 0.0;
+    float nv = clamp(abs(dot(N, d)), 1e-3, 1.0);
+    for (int i = 0; i < c.n; i++) {
+        int t = g_lobes[i].type;
+        vec3 wgt = abs(g_lobes[i].weight);
+        if (t == LOBE_GGX || t == LOBE_GLASS) {
+            float r = sqrt(sqrt(g_lobes[i].alpha_x * g_lobes[i].alpha_y));
+            vec4 q = r * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+            float a004 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y;
+            vec2 ab = vec2(-1.04, 1.04) * a004 + q.zw;
+            vec3 f0 = g_lobes[i].fresnel == FRESNEL_NONE ? vec3(1.0) : g_lobes[i].f0;
+            vec3 a = t == LOBE_GLASS ? wgt : wgt * (f0 * ab.x + ab.y);
+            spec += a;
+            float w = max(a.x + a.y + a.z, 1e-6);
+            rough += w * r;
+            rw += w;
+        } else {
+            // the diffuse and subsurface lobes keep their color in f0 (kernel_closure.h); sheen, translucent, hair: the weight
+            diff += t == LOBE_DIFFUSE || t == LOBE_SUBSURFACE ? wgt * g_lobes[i].f0 : wgt;
+        }
+    }
+    uint p = g_lg_pixel * 4u;
+    g_guides[p] = vec4(min(diff, vec3(1.0)), rw > 0.0 ? rough / rw : 1.0);
+    g_guides[p + 1u] = vec4(min(spec, vec3(1.0)), 1.0);
+    g_guides[p + 2u] = vec4(P, 1.0);
+    g_guides[p + 3u] = vec4(N, 0.0);
+}
+
+// Adaptive sampling (both path tracers): a pixel stops once its noise and its neighbors' is under the threshold (Cycles and Redshift look at
+// the neighborhood too, or isolated noisy pixels would stop early).
+void adaptive_check(ivec2 px, int w, int h) {
+    uint pixel = uint(px.y * w + px.x);
+    if (g_even[pixel].w > 0.5) return;
+    if (accum[pixel].w < float(kd_int(0, KD_X_MIN_SAMPLES))) {
+        atomicAdd(g_active, 1u);
+        return;
+    }
+    float err = 0.0;
+    for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++) {
+            ivec2 q = clamp(px + ivec2(dx, dy), ivec2(0), ivec2(w - 1, h - 1));
+            vec4 a = accum[q.y * w + q.x];
+            err = max(err, rx_pixel_error(a.xyz, a.w, g_even[q.y * w + q.x].xyz, floor((a.w + 1.0) * 0.5)));
+        }
+    if (err < kd_float(0, KD_X_THRESHOLD)) g_even[pixel].w = 1.0;
+    else atomicAdd(g_active, 1u);
+}
+
+#ifdef PT_CACHE_PREPASS
+// Render X cache prepass (CMakeLists.txt builds it apart): one iteration, one thread per pixel block.
+void main() {
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    int stride = kd_int(0, KD_X_CACHE_STRIDE);
+    int j = rx_block_pixel(px.x, px.y, pc.mode.y, stride);
+    ivec2 p = px * stride + ivec2(j % stride, j / stride);
+    if (p.x < pc.dims.x && p.y < pc.dims.y) rx_cache_update_path(0, p.x, p.y, pc.mode.y);
+}
+#else
+void main() {
+    ivec2 px = ivec2(gl_GlobalInvocationID.xy);
+    int w = pc.dims.x, h = pc.dims.y;
+    if (px.x >= w || px.y >= h) return;
+    if (pc.mode.x == MODE_ADAPTIVE) { // both path tracers
+        adaptive_check(px, w, h);
+        return;
+    }
+    uint pixel = uint(px.y * w + px.x);
+    bool adaptive = pc.mode.z != 0;
+    if (adaptive && g_even[pixel].w > 0.5) return; // converged
+    uint seed = hash_u32(pixel); // same seed and sample index as render.c
+    g_lg_pixel = pixel;
+
+    vec3 sum = vec3(0.0), even_sum = vec3(0.0), alb_sum = vec3(0.0), nrm_sum = vec3(0.0);
+    vec2 mot_sum = vec2(0.0); // the Vector pass, in the guides' w
+    float alpha_sum = 0.0;    // Film > Transparent: after the guides, one vec4 per pixel (x)
+    for (int s = 0; s < pc.dims.w; s++) {
+        int sample_index = pc.dims.z + s;
+        // With the DLSS guides on, the first sample goes through the pixel center (the guides' sample; DLSS gets a zero
+        // jitter), at the middle of the shutter with motion blur
+        g_guide_on = pc.mode.w != 0 && sample_index == 0;
+        RngStart rs0 = rng_start(px.x, px.y, w, sample_index, kd_int(0, KD_BLUE_NOISE)); // the same start as render.c
+        // the camera (pixel filter, lens, shutter time) keeps the pixel's own sequence: the anti-aliasing as before
+        Ray ray = g_guide_on ? center_ray(px.x, px.y) : camera_ray(0, px.x, px.y, seed, sample_index);
+        PathResult pr = integrate_path(0, ray, rs0.seed, rs0.index);
+        sum += pr.L;
+        if ((sample_index & 1) == 0) even_sum += pr.L;
+        alb_sum += pr.albedo;
+        nrm_sum += pr.normal;
+        mot_sum += pr.motion;
+        alpha_sum += pr.alpha;
+    }
+    accum[pixel] += vec4(sum, float(pc.dims.w));
+    aux[pixel * 2u] += vec4(alb_sum, mot_sum.x);
+    aux[pixel * 2u + 1u] += vec4(nrm_sum, mot_sum.y);
+    aux[uint(w * h) * 2u + pixel].x += alpha_sum;
+    if (adaptive) g_even[pixel].xyz += even_sum;
+}
+#endif

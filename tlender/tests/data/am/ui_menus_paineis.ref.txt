@@ -1,0 +1,67 @@
+painel face_tools | Face
+painel bbone | Bendy Bones
+painel bone_ik | Cinemática inversa (IK)
+menu pose | pose|Transformação|Mover
+menu pose | pose|Transformação|Rotacionar
+menu pose | pose|Transformação|Escalar
+menu pose | pose|Limpar transformação|Localização
+menu pose | pose|Limpar transformação|Rotação
+menu pose | pose|Limpar transformação|Escalar
+menu pose | pose|Inserir keyframe
+menu pose | pose|Remover keyframe
+menu pose | pose|Posição de repouso
+menu pose | pose|Copiar pose
+menu pose | pose|Colar pose
+menu pose | pose|Colar pose espelhada
+menu pose | pose|Selecionar espelho
+menu pose | pose|Breakdown (entre as keys)
+menu pose | pose|Empurrar (exagerar)
+menu pose | pose|Relaxar (suavizar)
+menu pose | pose|IK para FK
+menu pose | pose|FK para IK
+menu pose | pose|Aplicar transformação visual
+menu pose | pose|Ocultar ossos
+menu pose | pose|Reexibir ossos
+menu pose | pose|Espelho X
+menu pose | pose|Espelho relativo
+menu pose | pose|Animação|Espelhar animação...
+menu pose | pose|Nomes|Nomes automáticos Esquerda/Direita
+menu pose | pose|Nomes|Inverter nomes
+menu pose | pose|Regenerar rig
+menu edicao | armature|Transformação|Mover
+menu edicao | armature|Transformação|Rotacionar
+menu edicao | armature|Transformação|Escalar
+menu edicao | snap|Cursor para a seleção
+menu edicao | snap|Cursor para o ativo
+menu edicao | snap|Cursor para a origem do mundo
+menu edicao | snap|Seleção para o cursor
+menu edicao | snap|Seleção para o cursor (manter deslocamento)
+menu edicao | armature|Extrudar
+menu edicao | armature|Duplicar
+menu edicao | armature|Parentesco|Definir osso pai...
+menu edicao | armature|Parentesco|Limpar osso pai...
+menu edicao | armature|Espelho X
+menu edicao | armature|Simetrizar
+menu edicao | armature|Extrudar espelhado
+menu edicao | armature|Nomes|Nomes automáticos Esquerda/Direita
+menu edicao | armature|Nomes|Inverter nomes
+menu edicao | armature|Mostrar/Ocultar|Ocultar selecionados
+menu edicao | armature|Mostrar/Ocultar|Ocultar não selecionados
+menu edicao | armature|Mostrar/Ocultar|Reexibir ocultos
+menu edicao | armature|Regenerar rig
+menu edicao | armature|Excluir ossos
+menu objeto | add_armature|Osso único
+menu objeto | add_armature|Humano
+menu objeto | add_armature|Humano simples
+menu objeto | add_armature|Quadrúpede
+menu objeto | add_armature|Braço
+menu objeto | add_armature|Perna
+menu objeto | add_armature|Coluna
+menu objeto | add_armature|Cauda / tentáculo
+menu objeto | add_armature|Ossos básicos
+menu objeto | add_armature|Face
+menu objeto | add_armature|Humano com rosto
+menu objeto | add_armature|Pistão
+menu objeto | add_armature|Engrenagens
+menu objeto | add_armature|Cadeia
+menu objeto | add_armature|Cabo
